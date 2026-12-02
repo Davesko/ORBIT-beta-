@@ -322,12 +322,28 @@ def build(s,query='',kind='',project=''):
    strongest=max(ks,key=lambda k:{'goal':4,'project':3,'preference':2,'identity':2}.get(kinds[k],1))
    rel=KIND_RELATION.get(kinds[strongest],'related_to')
    links.append(dict(source='user',target=e,relation=rel,label=RELATIONS[rel],type='derived',evidence=len(ks)))
+ # What the ORBIT learned from the others (Közös memória), always with its teacher; own entities it touches are bridged.
+ taught=dict(nodes=[],links=[],timeline=[],count=0,teachers=[])
+ if not (kind or project or q):
+  try:
+   import shared_memory
+   own={}
+   for e in s.rows("SELECT id,name,aliases FROM memory_entities WHERE id!='user'"):
+    if e['id'] not in used:continue
+    for a in set(json.loads(e['aliases'] or '[]'))|{norm(e['name'])}:
+     if len(a)>=3:own[a]=e['id']
+   taught=shared_memory.learned_layer(s,own)
+  except Exception as error:
+   if type(error).__name__=='DeferredExecution':raise
+   taught=dict(taught,error=str(error)[:200])
+  nodes.extend(taught['nodes']);links.extend(taught['links'])
  for l in links:
   for end in (l['source'],l['target']):degree[end]=degree.get(end,0)+1
  for n in nodes:n['degree']=degree.get(n['id'],0)
  events=s.rows('SELECT at,kind,memory,detail FROM memory_events ORDER BY id DESC LIMIT 30')
  learned=s.rows("SELECT key,display,created,source FROM assistant_memory WHERE key!='user-profile' ORDER BY COALESCE(created,updated) DESC LIMIT 12")
- timeline=sorted([dict(at=e['at'],kind=e['kind'],memory=e['memory'],detail=e['detail']) for e in events]+[dict(at=l['created'],kind='learned',memory=l['key'],detail=l['display']) for l in learned if l['created']],key=lambda x:-(x['at'] or 0))[:30]
+ timeline=sorted(taught['timeline'][:12]+[dict(at=e['at'],kind=e['kind'],memory=e['memory'],detail=e['detail']) for e in events]+[dict(at=l['created'],kind='learned',memory=l['key'],detail=l['display']) for l in learned if l['created']],key=lambda x:-(x['at'] or 0))[:30]
  return dict(nodes=nodes,links=links,kinds=KINDS,relations=RELATIONS,timeline=timeline,
              pending=len(pending(s,500)),projects=s.rows("SELECT id,name FROM projects WHERE id!='universe' AND length(name)>=3 ORDER BY name"),
+             taught=dict(count=taught['count'],teachers=[dict(id=x['id'],name=x['teacher'],app=x['app'],color=x['color'],learned=x['learned']) for x in taught['teachers']],methods=sum(1 for n in taught['nodes'] if n['group']=='learned' and n['type']=='entity')),
              stats=dict(memories=len(memories),entities=len(used),relations=sum(1 for l in links if l['type']=='relation' and not l.get('invalid_at')),past=sum(1 for l in links if l['type']=='relation' and l.get('invalid_at'))))

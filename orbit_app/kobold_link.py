@@ -287,7 +287,7 @@ def profile(s):
     for d in assistant_skills.listing(s, True)[:200]:
         title, body = skill_message(d)
         skills.append(dict(skill_id=body['skill_id'], title=title[:200], kind=body['kind'], summary=body['summary'][:300]))
-    body = dict(app_version='ORBIT v1.3 beta', skills=skills, strengths=['saját animációs Shorts', 'klipvágás', 'kutatás saját böngészővel', 'tanult API-skillek', 'önfejlesztés'])
+    body = dict(app_version='ORBIT v1.4 beta', skills=skills, strengths=['saját animációs Shorts', 'klipvágás', 'kutatás saját böngészővel', 'tanult API-skillek', 'önfejlesztés'])
     key = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
     if setting(s, 'profile_key') == key and (folders(s)['mine'] / 'nevjegy.json').is_file():
         return None

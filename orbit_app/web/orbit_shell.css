@@ -554,3 +554,17 @@
 .ap-learn-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0}.ap-learn-nums span{display:flex;flex-direction:column}
 .ap-learn-nums strong{font-size:22px;line-height:1.1}.ap-learn-nums small{color:var(--theme-muted,#b5afca);font-size:11px}
 .ap-learn-detail{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;color:var(--theme-muted,#cfcbe2);margin:2px 0 10px 60px}
+/* Memória: what was learned from the others (Közös memória) */
+.mem-legend-item i.mem-legend-taught{width:9px;height:9px;border-radius:2px;transform:rotate(45deg);background:#ffe9b0;box-shadow:0 0 0 1.5px #ffb86b}
+.mem-stat-taught strong{color:#ffd98b!important}
+.mem-taught{border:1px solid rgba(255,200,110,.28);border-radius:12px;padding:10px 12px;background:linear-gradient(160deg,rgba(255,190,100,.10),rgba(255,190,100,.02))}
+.mem-taught h3{color:#ffd98b}
+.mem-rel.mem-taught-row{grid-template-columns:9px minmax(0,1fr) auto;width:100%}.mem-taught-row small{grid-column:auto!important;white-space:nowrap}.mem-taught-row:hover{border-color:rgba(255,200,110,.45)}
+.mem-taught-fact{display:flex;transition:background .2s ease;gap:8px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:6px 6px;color:var(--theme-text,#d7d2e8);font:inherit;font-size:13px;line-height:1.4;cursor:pointer;transition:background .2s ease}
+.mem-taught-fact:hover{background:rgba(255,200,110,.10)}
+.mem-taught-icon{color:#ffd98b;flex:none}
+.mem-log.taught .mem-log-icon{color:#ffd98b}
+.mem-side>*{flex-shrink:0;animation:memSideIn .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes memSideIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.mem-side>*{animation:none}}
+html[data-motion=off] .mem-side>*{animation:none}

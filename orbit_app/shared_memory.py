@@ -1783,6 +1783,76 @@ def rebuild_learned(s):
     return len(wanted)
 
 
+
+def learned_layer(s, own_names=None):
+    """What the own memory graph shows of the Közös memória: only what the ORBIT checked and made its own, each piece
+    with whom it was learned from. A teacher node per participant, a node per "Tanult: …" method or tested API skill,
+    and the adopted facts folded under them (opened when selected). A method about something the own memory knows is
+    bridged to that entity. Nothing is shown when the shared tables do not exist yet."""
+    if not s.db.execute("SELECT 1 FROM sqlite_master WHERE name='shared_adopted'").fetchone():
+        return dict(nodes=[], links=[], timeline=[], count=0, teachers=[])
+    import math
+    import memory_graph
+    norm = memory_graph.norm
+    titles = {}
+    if s.db.execute("SELECT 1 FROM sqlite_master WHERE name='assistant_skills'").fetchone():
+        for r in s.rows("SELECT id,data FROM assistant_skills WHERE id LIKE 'learned-%' OR json_extract(data,'$.learned.from_shared') IS NOT NULL"):
+            try:
+                titles[r['id']] = json.loads(r['data']).get('title') or r['id']
+            except ValueError:
+                titles[r['id']] = r['id']
+    rows = s.rows("SELECT a.gid,a.status,a.skill,a.sentence AS adopted,a.topic,a.reason,a.checked,m.sentence,m.kind,m.relation,m.subject,m.object,"
+                  "m.author,m.created,p.display_name,p.app FROM shared_adopted a JOIN shared_memory m ON m.gid=a.gid AND m.version=a.version "
+                  "JOIN shared_peers p ON p.participant=m.author WHERE a.status IN ('adopted','learned') AND m.active=1 AND p.paused=0 ORDER BY a.checked DESC")
+    nodes, links, timeline, teachers = {}, [], [], []
+    for r in rows:
+        tid = 'teach:' + r['author']
+        if tid not in nodes:
+            name = r['display_name'] or r['author']
+            nodes[tid] = dict(id=tid, label=name + ' · ' + (r['app'] or 'ORBIT'), type='entity', group='teacher', degree_boost=400, participant=r['author'],
+                              teacher=name, app=r['app'] or 'ORBIT', color=PEER_COLORS[len(teachers) % len(PEER_COLORS)], learned=0)
+            links.append(dict(source=tid, target='user', relation='taught', label='tanított téged', type='relation', evidence=3))
+            teachers.append(tid)
+        teacher = nodes[tid]
+        teacher['learned'] += 1
+        api = r['status'] == 'learned'
+        topic = 'API-k és adatforrások' if api else learned_group(r)
+        title = titles.get(r['skill'] or '', '')
+        # One node per field, however many "Tanult" chunks or tested API skills it is stored in.
+        label = 'API-k és adatforrások' if api else re.sub(r'^Tanult:\s*', '', title).split(' (')[0] if title.startswith('Tanult') else topic
+        sid = 'skill:' + r['author'] + ':' + _slug(label)
+        if sid not in nodes:
+            nodes[sid] = dict(id=sid, label=_short(label, 48), type='entity', group='learned', skills=[],
+                              teacher=teacher['teacher'], teacher_id=tid, app=teacher['app'], ring=teacher['color'], facts=0, own=[])
+            links.append(dict(source=tid, target=sid, relation='taught', label='ezt tanította', type='relation', evidence=2))
+            for name in {topic, label}:
+                n = norm(name)
+                if own_names and n in own_names and own_names[n] not in nodes[sid]['own']:
+                    nodes[sid]['own'].append(own_names[n])
+        nodes[sid]['facts'] += 1
+        if title and title not in nodes[sid]['skills']:
+            nodes[sid]['skills'].append(title)
+        fid = 'learn:' + r['gid']
+        text = r['adopted'] or r['sentence']
+        nodes[fid] = dict(id=fid, key=fid, gid=r['gid'], label=text, original=r['sentence'] if r['adopted'] and r['adopted'] != r['sentence'] else None,
+                          type='memory', group='learned', source='taught', uses=0, created=r['checked'] or r['created'], folded=True,
+                          status=r['status'], reason=r['reason'], kind=r['kind'], teacher=teacher['teacher'], teacher_id=tid, app=teacher['app'],
+                          method=sid, skill_title=title, ring=teacher['color'])
+        links.append(dict(source=fid, target=sid, relation='part_of', label='része', type='mention'))
+        timeline.append(dict(at=r['checked'] or r['created'], kind='taught', memory=fid, detail=_short(text, 140), teacher=teacher['teacher']))
+    for sid in [k for k in nodes if k.startswith('skill:')]:
+        for eid in nodes[sid]['own']:
+            links.append(dict(source=sid, target=eid, relation='related_to', label='ehhez kapcsolódik', type='derived', evidence=1))
+    # Layout: the teachers to the lower right, their methods between them and the owner, the facts just outside.
+    for i, tid in enumerate(teachers):
+        nodes[tid].update(angle=math.pi * .22 + i * .55, radius=330)
+    for n in nodes.values():
+        if n['group'] == 'learned' and n['type'] == 'entity':
+            n.update(angle=nodes[n['teacher_id']]['angle'], radius=250)
+        elif n['type'] == 'memory':
+            n.update(angle=nodes[n['teacher_id']]['angle'], radius=420)
+    return dict(nodes=list(nodes.values()), links=links, timeline=timeline[:40], count=len(rows), teachers=[nodes[t] for t in teachers])
+
 URL = re.compile(r'https?://[^\s)\]"\'<>]+')
 
 

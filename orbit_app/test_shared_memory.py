@@ -402,6 +402,14 @@ class Learning(Base):
         self.assertFalse([i for i in sm.outgoing(self.s)[0] if 'kérdés, ami megtartja' in i['line']['sentence']])   # never sent on
         self.assertIn('ellenőrizve, beépítve', ' '.join(sm.recall(self.s, 'Milyen legyen a Shorts videó hook az első másodpercekben?')))
         self.assertTrue(any(n.get('learn') == 'adopted' for n in sm.graph(self.s)['nodes']))
+        # the own memory graph shows it too, folded under its topic, with whom it was learned from
+        import memory_graph
+        own = memory_graph.build(self.s)
+        fact = next(n for n in own['nodes'] if n['id'].startswith('learn:'))
+        self.assertTrue(fact['folded']);self.assertEqual(fact['teacher'], 'Béla');self.assertEqual(fact['status'], 'adopted')
+        self.assertIn(fact['method'], {n['id'] for n in own['nodes'] if n['group'] == 'learned' and n['type'] == 'entity'})
+        self.assertEqual(own['taught']['count'], 1);self.assertEqual(own['taught']['teachers'][0]['name'], 'Béla')
+        self.assertTrue(any(t['kind'] == 'taught' for t in own['timeline']))
         # the author withdraws it: it leaves the learned method
         self.publish([dict(op='archive', gid=self.A + ':a', reason='elavult', replaced_by=None)], '2026-12-03_000.jsonl', 5)
         sm.pull(self.s)
