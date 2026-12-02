@@ -122,6 +122,11 @@
   r2.append(el('label','','Short (mp)'),sh,el('label','','Hosszú (perc)'),lo,kd);d.append(r2);
   d.append(run('Mentés',()=>op('series_stickman_save',{settings:{short_seconds:sh.value,long_minutes:lo.value,kind:kd.value}}),'secondary'));
   page.append(d);
+  // 2 Dec (owner): the ChatGPT checks use a lot of credit, so they can be switched off here
+  const ai=card('ChatGPT-ellenőrzés');
+  ai.append(el('p','hint',S.ai_checks?'Bekapcsolva: a ChatGPT átnézi a jelenettervet, szerkeszti a történetet, pontozza a kész videót és fejlesztési ötleteket ad. Ez sok kreditet fogyaszt.':'Kikapcsolva: az ellenőrzéseket a helyi modellek végzik, a ChatGPT nem fogyaszt rájuk kreditet. Az írás ettől nem változik.'));
+  ai.append(run(S.ai_checks?'ChatGPT-ellenőrzés kikapcsolása':'ChatGPT-ellenőrzés bekapcsolása',async()=>{const r=await op('series_stickman_save',{settings:{ai_checks:!S.ai_checks}});return {message:S.ai_checks?'ChatGPT-ellenőrzés kikapcsolva.':'ChatGPT-ellenőrzés bekapcsolva.'};},S.ai_checks?'secondary':'primary'));
+  page.append(ai);
  }
 
  // ------------------------------------------------ Szereplők

@@ -38,13 +38,27 @@ function earlierLocalVideo(turn,turns){
 function drawCommandTurn(turn,earlierVideo){const group=el('section','command-turn-group');group.dataset.turnId=turn.id;
  const user=el('div','command-turn user');user.append(el('span','turn-label','TE'),el('div','turn-text',turn.prompt));
  for(const attachment of turn.attachments||(turn.attachment?[turn.attachment]:[]))user.append(button('◈ '+attachment.name,()=>act(()=>call('open_artifact',{id:attachment.id,requestProject:turn.project})),'secondary'));
- group.append(user);
- const reply=el('div','command-turn assistant'),heading=el('div','command-turn-heading');const failed=turn.linked_jobs?.some(j=>['failed','blocked'].includes(j.status)),busy=turn.linked_jobs?.some(j=>['queued','running'].includes(j.status));const display=failed?'failed':busy&&turn.status==='done'?'executing':busy?'running':turn.status;
- heading.append(el('span','turn-label','◒ ORBIT'),el('span','turn-status '+display,commandLabel(display)));reply.append(heading);if(turn.route?.model)reply.append(el('div','route-label',routeLabel(turn.route)));const clock=el('small','chat-clock');clock.dataset.started=turn.timing?.started||'';clock.dataset.finished=turn.timing?.finished||'';clock.dataset.created=turn.created;clock.dataset.status=turn.status;reply.append(clock);if(turn.skills_used?.length&&!localVideoTurn(turn))reply.append(el('p','hint','Munkamódszer: '+turn.skills_used.map(s=>s.title+' · v'+s.version).join(', ')));if(turn.provider_fallback?.length)reply.append(el('p','hint','Tartalék szolgáltató vagy modell átvette a feladatot.'));
+ user.append(makeEdgeFrame());group.append(user);
+ const reply=el('div','command-turn assistant');
+ const work=el('div','turn-work'),heading=el('div','command-turn-heading');
+ const failed=turn.linked_jobs?.some(j=>['failed','blocked'].includes(j.status));
+ const busy=turn.linked_jobs?.some(j=>['queued','running'].includes(j.status));
  const streaming=['queued','running','queued_apply','applying'].includes(turn.status);
+ const display=failed?'failed':busy&&turn.status==='done'?'executing':busy?'running':turn.status;
+ heading.append(el('strong','turn-model',turn.route?.model||'ORBIT'),el('span','turn-status '+display,commandLabel(display)));
+ const clock=el('small','chat-clock');
+ clock.dataset.started=turn.timing?.started||'';clock.dataset.finished=turn.timing?.finished||'';
+ clock.dataset.created=turn.created;clock.dataset.status=turn.status;heading.append(clock);work.append(heading);
+ if(turn.route?.model)work.title=routeLabel(turn.route);
+ const rail=el('div','turn-activity-rail');
+ rail.classList.toggle('working',streaming||busy);
+ const events=commandState.audit.filter(a=>a.turn_id===turn.id);
+ for(const event of events.slice(-2))rail.append(el('small','turn-activity-event',event.label));
+ group.append(work,rail);
+ if(turn.skills_used?.length&&!localVideoTurn(turn))work.append(el('p','hint','Munkamódszer: '+turn.skills_used.map(s=>s.title+' · v'+s.version).join(', ')));if(turn.provider_fallback?.length)work.append(el('p','hint','Tartalék szolgáltató vagy modell átvette a feladatot.'));
  if(streaming){
-  const live=el('p','command-progress-line');live.append(el('i','command-progress-dot'),el('span','command-progress-phase'));
-  reply.append(live,el('div','reply-stream'));
+  const phase=el('span','command-progress-phase');phase.setAttribute('role','status');
+  work.append(phase);reply.append(el('div','reply-stream'));
  }else if(turn.status==='cancelled')reply.append(richText('Ez a próbálkozás leállt.'));
  else if(turn.response)reply.append(richText(turn.response));
 
@@ -59,33 +73,31 @@ function drawCommandTurn(turn,earlierVideo){const group=el('section','command-tu
  if(turn.emails?.length&&typeof mailCards==='function')reply.append(mailCards(turn.emails));if(turn.artifacts?.length){const media=turn.artifacts.filter(a=>a.kind!=='text'),files=turn.artifacts.filter(a=>a.kind==='text');if(media.length){const grid=el('div','inline-media-grid');media.forEach(a=>grid.append(mediaCard(a,localVideoTurn(turn)&&a.kind==='video')));reply.append(grid);}if(files.length){const row=el('div','file-cards');files.forEach(a=>row.append(fileCard(a)));reply.append(row);}}
  if(turn.linked_jobs?.length){const done=turn.linked_jobs.filter(j=>j.status==='done').length,bad=turn.linked_jobs.find(j=>['failed','blocked'].includes(j.status));reply.append(el('p',bad?'error-text':'linked-production',bad?'Egy feladat megállt: '+(bad.error||'Nézd meg a részleteket.'):done+'/'+turn.linked_jobs.length+' feladat elkészült'+(busy?' · A csapat dolgozik.':'')));}
  for(const child of turn.linked_jobs||[]){if(child.kind==='chat'&&['failed','cancelled'].includes(child.status))reply.append(button((child.agent_name||'Ügynök')+' · Újrapróbálás',async()=>{await call('command_retry_agent',{turn:turn.id,id:child.id});await pollCommand();},'secondary'));if(child.kind==='chat'&&child.status==='done'&&child.result){const result=el('details','command-action');result.dataset.detailKey='result:'+child.id;result.append(el('summary','',(child.agent_name||'Ügynök')+' válasza'),richText(child.result));reply.append(result);}}
- const audit=commandState.audit.filter(a=>a.turn_id===turn.id).reverse();if(audit.length){const d=el('details','command-audit');d.dataset.detailKey='audit';d.append(el('summary','','Elvégzett lépések · '+audit.length));for(const a of audit){const entry=el('div','command-audit-entry');entry.append(el('strong','',a.label),el('small','',new Date(a.created*1000).toLocaleTimeString('hu-HU')));if(a.detail){const raw=el('details','technical-details');raw.dataset.detailKey='audit:'+a.id;raw.append(el('summary','','Technikai napló'),el('pre','command-code',a.detail));entry.append(raw);}d.append(entry);}reply.append(d);}group.append(reply);return group;}
+ const audit=events.slice().reverse();if(audit.length){const d=el('details','command-audit');d.dataset.detailKey='audit';d.append(el('summary','','Elvégzett lépések · '+audit.length));for(const a of audit){const entry=el('div','command-audit-entry');entry.append(el('strong','',a.label),el('small','',new Date(a.created*1000).toLocaleTimeString('hu-HU')));if(a.detail){const raw=el('details','technical-details');raw.dataset.detailKey='audit:'+a.id;raw.append(el('summary','','Technikai napló'),el('pre','command-code',a.detail));entry.append(raw);}d.append(entry);}work.append(d);}reply.append(makeEdgeFrame());group.append(reply);return group;}
 function updateLiveReply(card,turn){
  const phase=card.node.querySelector('.command-progress-phase');
- if(phase)phase.textContent=turn.generation?.phase||commandLabel(turn.status);
- const view=card.node.querySelector('.reply-stream'),next=turn.status==='running'?turn.reply_preview||'':'';
- if(!view||!next||next===card.target)return;
- card.target=next;
- if(!next.startsWith(view.textContent))view.textContent='';
- if(matchMedia('(prefers-reduced-motion: reduce)').matches){view.textContent=next;return;}
- if(card.frame)return;
- function tick(){
-  card.frame=0;
-  if(!view.isConnected)return;
-  const current=view.textContent.length,goal=card.target;
-  if(current>=goal.length)return;
-  const end=Math.min(goal.length,current+Math.max(1,Math.ceil((goal.length-current)/7)));
-  // Slice on code-point boundaries so a streamed emoji is never shown as half a character.
-  const clean=end<goal.length&&/[\uD800-\uDBFF]/.test(goal[end-1])?end+1:end;
-  view.textContent=goal.slice(0,clean);
-  const scroll=$('commandScroll');
-  if(scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<115)scroll.scrollTop=scroll.scrollHeight;
-  if(clean<goal.length)card.frame=setTimeout(tick,26);
- }
- tick();
+ const label=turn.generation?.phase||commandLabel(turn.status);
+ if(phase&&phase.textContent!==label)phase.textContent=label;
+ const view=card.node.querySelector('.reply-stream');
+ const next=turn.reply_preview||'';
+ if(!view||view.textContent===next)return;
+ const scroll=$('commandScroll');
+ const follow=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<100;
+ view.textContent=next;
+ if(follow)scroll.scrollTop=scroll.scrollHeight;
 }
 function renderCommand(){if(!commandState)return;if(typeof canvasNotice==='function')canvasNotice(commandState.turns);if(typeof memoryNotice==='function')memoryNotice(commandState.memory_note);if(typeof briefRender==='function')briefRender(commandState.briefing);if(typeof bankChatRender==='function')bankChatRender(commandState.bank);const log=$('commandMessages'),scroll=$('commandScroll'),oldTop=scroll.scrollTop,expanded=!!log.querySelector('details[open]'),nearBottom=scroll.scrollHeight-oldTop-scroll.clientHeight<100;const active=commandState.turns.find(t=>['queued','running','queued_apply','applying'].includes(t.status));$('commandWelcome').hidden=commandState.turns.length>0;
- const liveKey=active?active.id+':'+active.status:'';if($('commandLive').dataset.key!==liveKey){$('commandLive').dataset.key=liveKey;$('commandLive').replaceChildren();$('commandLive').hidden=!active;if(active)$('commandLive').append(el('i','pulse'),el('span','',commandLabel(active.status)+' · a kérésed feldolgozása folyamatban'),button('Leállítás',async()=>{await call('job_cancel',{id:active.job,requestProject:active.project});await pollCommand();},'command-stop'));}if(active&&$('commandLive').querySelector('span'))$('commandLive').querySelector('span').textContent=active.generation?.phase||commandLabel(active.status)+' · a kérésed feldolgozása folyamatban';$('commandSend').disabled=commandSending;$('commandSend').setAttribute('aria-label',active?'Kérés sorba állítása':'Küldés a fő asszisztensnek');$('commandInput').placeholder=active?'Írhatsz új kérést is · sorba állítom…':'Kérj bármit. Tervezz, alkoss, irányíts…';
+ const live=$('commandLive'),liveKey=active?active.id+':'+active.status:'';
+ if(live.dataset.key!==liveKey){
+  live.dataset.key=liveKey;live.replaceChildren();live.hidden=!active;
+  if(active){
+   const jump=button('Az aktuális válaszhoz',()=>{
+    commandCards.get(active.id)?.node.querySelector('.command-turn.assistant')?.scrollIntoView({block:'start'});
+   },'secondary');
+   live.append(jump,button('Leállítás',async()=>{await call('job_cancel',{id:active.job,requestProject:active.project});await pollCommand();},'command-stop'));
+  }
+ }
+ $('commandSend').disabled=commandSending;$('commandSend').setAttribute('aria-label',active?'Kérés sorba állítása':'Küldés a fő asszisztensnek');$('commandInput').placeholder=active?'Írhatsz új kérést is · sorba állítom…':'Kérj bármit. Tervezz, alkoss, irányíts…';
  const ids=new Set();let changed=false;for(const turn of commandState.turns){ids.add(turn.id);const {reply_preview,generation,...stable}=turn,earlierVideo=earlierLocalVideo(turn,commandState.turns);const signature=JSON.stringify(stable)+JSON.stringify(commandState.audit.filter(a=>a.turn_id===turn.id))+JSON.stringify(commandState.directory||{})+(earlierVideo?.id||'');const old=commandCards.get(turn.id);if(old?.signature===signature){updateLiveReply(old,turn);continue;}
  const opened=new Set(old?[...old.node.querySelectorAll('details[open]')].map(d=>d.dataset.detailKey):[]);const node=drawCommandTurn(turn,earlierVideo);for(const d of node.querySelectorAll('details'))if(opened.has(d.dataset.detailKey))d.open=true;if(old)old.node.replaceWith(node);else log.append(node);const card={node,signature};commandCards.set(turn.id,card);updateLiveReply(card,turn);changed=true;}
  for(const [id,card]of commandCards){if(!ids.has(id)){card.node.remove();commandCards.delete(id);}}

@@ -63,7 +63,7 @@ def memory_forget(s,data):
     s.db.commit();return dict(deleted=keys)
 
 def preferences_save(s,data):
-    allowed={'theme':('emerald','cyan','violet','amber','rose','slate','cyber','sunset','arctic','contour','blueprint','hairline','aurora','meteor','wave','coder','campfire'),'background':('grid','aurora','blueprint','void')}
+    allowed={'theme':('emerald','cyan','violet','amber','rose','slate','cyber','sunset','arctic','contour','blueprint','hairline','aurora','meteor','wave','coder','campfire','graphite','prism','moire','porcelain'),'background':('grid','aurora','blueprint','void')}
     for key,value in data.items():
         if key in allowed and value not in allowed[key]:raise ValueError('Ismeretlen megjelenési beállítás.')
         elif key=='motion' and type(value)!=bool:raise ValueError('Logikai animációbeállítás szükséges.')

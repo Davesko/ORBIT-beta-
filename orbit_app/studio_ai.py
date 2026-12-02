@@ -10,6 +10,9 @@ Config: <Orbit>/anim-ai.json
   daily_limit  writer + judge calls per day (default 150)
   plan_review  ChatGPT reads and fixes the whole shot plan before drawing (default true; owner, 2 Dec)
   frame_judge  ChatGPT also judges the finished frames in the Frame step (default false since 2 Dec: it reviews the draft instead)
+  checks       master switch for every ChatGPT/Claude CHECK (default true; owner, 2 Dec: [request]). Off: no draft review, no editor pass, no frame/video judge, no drawing
+
+               check, no improvement ideas — the local models check instead; writing itself still follows `provider`.
 Every failure (no login, plan limit, timeout, broken JSON) goes on with the local model, exactly as before.
 """
 import json
@@ -18,7 +21,7 @@ from pathlib import Path
 
 KEY_STEPS = ('outline', 'review')
 DEFAULTS = dict(provider='chatgpt', model='gpt-6.2-sol', judge_model='gpt-6.2-sol', steps='all', daily_limit=150,
-                plan_review=True, frame_judge=False)
+                plan_review=True, frame_judge=False, checks=True)
 COOLDOWN = 20 * 60      # after a failed call the next ones go local for this long
 
 
@@ -94,7 +97,26 @@ def provider(root=None):
     return p if claude_help.available(root) else None
 
 
+def checks(root=None):
+    """Whether the subscription model may check the studio's work (draft, story edit, frames, finished video, drawings)."""
+    return config(root).get('checks') is not False
+
+
+def set_checks(on, root=None):
+    f = ((root and Path(root)) or _root()) / 'anim-ai.json'
+    try:
+        got = json.loads(f.read_text())
+    except (OSError, ValueError):
+        got = {}
+    got = got if isinstance(got, dict) else {}
+    got['checks'] = bool(on)
+    f.write_text(json.dumps(got, ensure_ascii=False, indent=1))
+    return got['checks']
+
+
 def wants(step, root=None):
+    if step == 'review' and not checks(root):
+        return None
     p = provider(root)
     if not p:
         return None
@@ -138,7 +160,7 @@ def judge(question, images, schema, timeout=300, root=None):
 
 
 def can_judge(root=None):
-    return provider(root) == 'chatgpt'
+    return checks(root) and provider(root) == 'chatgpt'
 
 
 def frame_judge(root=None):
@@ -164,7 +186,7 @@ def improve(s, pid, report):
     """After a finished video: the studio's subscription model reads its report and adds up to three improvement ideas
     for the studio to the Fejlesztés list (self_improve), where they are accepted, dismissed or carried out like the rest.
     Returns how many were added; quiet on any failure (the video is done either way)."""
-    if provider(s.root) != 'chatgpt' and provider(s.root) != 'claude':
+    if not checks(s.root) or provider(s.root) not in ('chatgpt', 'claude'):
         return 0
     import self_improve
     production = report.get('production') or {}

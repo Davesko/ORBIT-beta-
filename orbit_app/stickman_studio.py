@@ -428,6 +428,9 @@ def save_settings(s, pid, patch):
         current['long_minutes'] = clamp(patch['long_minutes'], LONG['min'], LONG['max'], current['long_minutes'])
     if patch.get('kind') in ('short', 'long'):
         current['kind'] = patch['kind']
+    if 'ai_checks' in patch:
+        import studio_ai
+        studio_ai.set_checks(bool(patch['ai_checks']), s.root)
     if 'promos' in patch:
         current['promos'] = clamp(patch['promos'], 0, 6, current['promos'])
     b['stickman'] = {k: v for k, v in current.items() if k != 'topic'}
@@ -3769,6 +3772,9 @@ def plan_review(s, job, plan):
     shots = plan.get('shots') or []
     if not studio_ai.config(s.root).get('plan_review', True) or len(shots) < 4:
         return 0
+    if not studio_ai.checks(s.root):
+        plan['plan_review'] = dict(status='skipped', note='a ChatGPT-ellenőrzés ki van kapcsolva (Stickman stúdió → Gyártás)')
+        return 0
     who = studio_ai.wants('review', s.root)
     if not who:
         # 2 Dec (owner): with the allowance used up a local model would not do this job well, so the step is left out
@@ -6007,6 +6013,8 @@ def gpt_review(s, pid, run, suffix='', jid=None):
     video = s.safe_path(pid, f'renders/stickman-{run}{suffix}.mp4')
     if not video.is_file():
         raise ValueError('A kész videó nem található.')
+    if not studio_ai.checks(s.root):
+        raise ValueError('A ChatGPT-ellenőrzés ki van kapcsolva (Stickman stúdió → Gyártás).')
     if not studio_ai.can_judge(s.root):
         raise ValueError('A ChatGPT most nem érhető el a szemléhez.')
     ffmpeg = s.root / 'media-runtime/bin/ffmpeg'
@@ -6484,7 +6492,8 @@ def snapshot(s, pid):
         line = dict(line, made=sum(1 for r in line.get('runs') or [] if s.db.execute(
             "SELECT 1 FROM jobs WHERE project=? AND json_extract(payload,'$.run')=? AND json_extract(payload,'$.story_step')='render' AND status='done'", (pid, r)).fetchone()),
             expected=round(making_time(s, pid, line.get('kind', 'long'), line.get('minutes', 10)) / 60), count=int(line.get('count') or 0))
-    return dict(batch=line, settings=cfg, options=dict(hair=rig.HAIR, top=rig.TOPS, accessory=rig.ACCESSORIES, marks=rig.MARKS, voices=[v for v in VOICES],
+    import studio_ai
+    return dict(batch=line, settings=cfg, ai_checks=studio_ai.checks(s.root), options=dict(hair=rig.HAIR, top=rig.TOPS, accessory=rig.ACCESSORIES, marks=rig.MARKS, voices=[v for v in VOICES],
                                            short=SHORT, long=LONG), episodes=episodes,
                 busy=bool(running), step=running[0]['step'] if running else None, running=running_now(s, pid))
 

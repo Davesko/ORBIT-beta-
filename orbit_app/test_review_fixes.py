@@ -142,6 +142,8 @@ class AutopilotSpeedTests(unittest.TestCase):
    sql=sql.replace('r.id','?').replace("=?",'=?')
    plan=' '.join(str(tuple(r)) for r in self.s.db.execute('EXPLAIN QUERY PLAN '+sql,[ 'x']*sql.count('?')).fetchall())
    self.assertIn('jobs_mission_step',plan,sql)
- def test_creations_asks_only_for_the_light_status(self):
+ def test_creations_only_loads_gallery_data(self):
   text=(Path(__file__).parent/'web/creations_ui.js').read_text()
-  self.assertIn("call('enterprise_status',{scope:'business_lab',head:true})",text)
+  self.assertNotIn("enterprise_status",text)
+  self.assertNotIn("publication_list",text)
+  self.assertIn("call('gallery_list'",text)

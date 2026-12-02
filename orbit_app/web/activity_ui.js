@@ -45,17 +45,10 @@
   }
   // Under the kobold, wherever the header puts it (owner 12 Nov): the strip and the glow follow the kobold's real centre,
   // not the chat column's (the side menu shifts that one).
-  const glow=el('span','kobold-glow');glow.setAttribute('aria-hidden','true');document.body.append(glow);
   function align(){
-   // The kobold's button, not its picture: the picture slides up when it is opened, which moved the strip late (12 Nov).
    const g=$('guardianTrigger');if(!g)return;
-   const r=g.getBoundingClientRect(),head=g.closest('header')?.getBoundingClientRect()||{top:0,bottom:80};
+   const r=g.getBoundingClientRect();
    const cx=r.left+r.width/2;
-   // A back light: centred on the part of the kobold that is really visible, a little larger than the head, so it shines
-   // around the silhouette from behind (owner 12 Nov).
-   const pic=g.querySelector('img.g-peek')||g.querySelector('img'),p=pic?pic.getBoundingClientRect():r;
-   const top=Math.max(head.top,p.top,0),bottom=Math.min(head.bottom||80,p.bottom),seen=Math.max(30,bottom-top);
-   glow.style.left=cx+'px';glow.style.top=(top+seen*.55)+'px';glow.style.width=Math.round(Math.min(p.width,r.width)*1.15)+'px';glow.style.height=Math.round(seen*1.35)+'px';
    const line=host.getBoundingClientRect();
    if(host.offsetParent!==null&&line.width&&r.width){wrap.dataset.placed='1';
     const x=cx-line.left;wrap.style.left=x+'px';

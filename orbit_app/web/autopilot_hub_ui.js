@@ -4,15 +4,15 @@
 (()=>{
 const hub=el('section','ap-hub');const app=$('autopilotApp');const lab=$('businessLabPanel');const head=app.querySelector('.autopilot-head');
 const tabs=el('div','ap-hub-tabs');const allPane=el('section','ap-hub ap-all');const bankPane=el('section','ap-hub ap-bank');let tab='overview',last='',timer=null,draft='',auto=null,lastAll='',lastD=null;
-head.querySelector('.eyebrow').textContent='AUTOPILÓTA · ÖNMŰKÖDÉS';head.querySelector('h1').textContent='Autopilóta';
-head.querySelector('.hint').textContent='Itt látod, min dolgozik az ORBIT magától, és itt kapcsolod ki-be az összes önműködő folyamatot, projektenként is. A fő chatből is irányíthatod („mi fut most magától?”).';
+head.querySelector('.eyebrow').hidden=true;head.querySelector('h1').textContent='Autopilóta';
+head.querySelector('.hint').hidden=true;
 app.insertBefore(tabs,lab);app.insertBefore(hub,lab);app.insertBefore(allPane,lab);app.insertBefore(bankPane,lab);
 const sure=(b,fn)=>async()=>{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Biztosan?';setTimeout(()=>{b.dataset.armed='';b.textContent=b.dataset.label;},3000);return;}await fn();};
 const confirmButton=(label,fn)=>{const b=button(label,()=>{} ,'secondary');b.dataset.label=label;b.onclick=sure(b,fn);return b;};
 const op=async(name,args)=>(await call('project_app',{op:name,args:args||{}})).result;
 const ago=ts=>{const m=Math.max(0,Math.round((Date.now()/1000-ts)/60));return m<1?'most':m<60?m+' perce':Math.round(m/60)+' órája';};
 const clock=ts=>new Date(ts*1000).toLocaleTimeString('hu-HU',{hour:'2-digit',minute:'2-digit'});
-function chip(label,active,onclick){const b=el('button','improve-chip'+(active?' active':''),label);b.type='button';b.onclick=onclick;return b;}
+function chip(label,active,onclick){const b=el('button','improve-chip'+(active?' active':''),label);b.type='button';b.setAttribute('aria-pressed',String(active));b.onclick=onclick;return b;}
 function section(title,note){const s=el('section','ap-hub-box');const h=el('div','ap-hub-title');h.append(el('h3','',title));if(note)h.append(el('span','improve-when',note));s.append(h);return s;}
 function show(){lab.hidden=tab!=='lab';hub.hidden=tab!=='overview';allPane.hidden=tab!=='all';bankPane.hidden=tab!=='bank';}
 function renderTabs(d){tabs.replaceChildren(chip('Áttekintés',tab==='overview',()=>{tab='overview';last='';show();refresh();}),chip('Minden önműködő'+(auto?' · '+auto.on+' be':''),tab==='all',()=>{tab='all';lastAll='';show();refresh();}),chip('Számlák',tab==='bank',()=>{tab='bank';bankPane.dataset.key='';show();renderTabs(d);refresh();}),chip('Üzleti műhely',tab==='lab',()=>{tab='lab';show();renderTabs(d);}),
@@ -40,15 +40,16 @@ function learningSection(L){
  return box;}
 function build(d){
  const f=document.createDocumentFragment();
+ const goalsPanel=document.createDocumentFragment();
  if(auto)f.append(pauseStrip(auto,true));
  // Master switch and one sentence of state.
  const top=el('section','ap-hub-box ap-hub-master'+(d.mode?' on':''));const sw=el('label','ap-hub-switch');const box=el('input');box.type='checkbox';box.checked=d.mode;
  box.onchange=async()=>{await op('autopilot_mode',{on:box.checked});toast(box.checked?'Az Autopilóta dolgozik a céljaidon, amikor a gép szabad.':'Az Autopilóta megállt: magától semmit nem indít.');last='';refresh();};
- sw.append(box,el('strong','',d.mode?'Az Autopilóta be van kapcsolva':'Az Autopilóta áll'));top.append(sw);
+ sw.append(box,el('strong','','Munka a megadott célokon'));top.append(sw);
  const running=d.live.filter(x=>x.running).length,active=d.goals.filter(g=>g.enabled).length;
- top.append(el('p','ap-hub-state',!d.mode?'Magától most semmit nem indít. Amit te indítasz, az ugyanúgy lefut.':running?'Most '+running+' munka fut'+(d.live.length>running?', '+(d.live.length-running)+' sorban áll.':'.'):active?'Most szabad a gép; a következő szabad percekben a céljaid egyikén dolgozik tovább.':'Nincs megadott cél. Írj egyet lent, vagy mondd el a fő chatben, min dolgozzon.'));
- f.append(top);
- if(d.learning)f.append(learningSection(d.learning));
+ top.append(el('p','ap-hub-state',!d.mode?'A célok feldolgozása ki van kapcsolva.':auto?.paused?'A célok feldolgozása a központi szünet után folytatódhat.':running?'Most '+running+' munka fut'+(d.live.length>running?', '+(d.live.length-running)+' sorban áll.':'.'):active?'Most szabad a gép; a következő szabad percekben a céljaid egyikén dolgozik tovább.':'Nincs megadott cél. Írj egyet lent, vagy mondd el a fő chatben, min dolgozzon.'));
+ goalsPanel.append(top);
+ 
  // Live work.
  const live=section('Most fut',d.live.length?d.live.length+' munka':'');
  if(!d.live.length)live.append(el('p','improve-empty','Most semmi nem fut és semmi nem áll sorban.'));
@@ -61,11 +62,12 @@ function build(d){
  for(const g of d.goals){const row=el('div','ap-hub-row goal'+(g.enabled?'':' off'));const on=el('input');on.type='checkbox';on.checked=g.enabled;on.title=g.enabled?'Szüneteltetés':'Folytatás';on.onchange=async()=>{await op('autopilot_goal_set',{id:g.id,enabled:on.checked});last='';refresh();};
   const text=el('div','ap-hub-text');text.append(el('strong','',g.kind_label),el('span','',g.text),el('small','',(g.last_run?('Utoljára '+ago(g.last_run)+': '+(g.last_note||'')+' · eddig '+g.runs+' lépés'):'Még nem dolgozott rajta.')+(g.enabled?(g.next_in==null?' · Mára elvégezte a lépéseit, holnap folytatja.':g.next_in>0?' · Következő lépés szabad gépen kb. '+Math.ceil(g.next_in/60)+' perc múlva.':' · Szabad gépen most jön a következő lépése.'):'')));
   row.append(on,text,confirmButton('Törlés',async()=>{await op('autopilot_goal_remove',{id:g.id});last='';refresh();}));goals.append(row);}
- const add=el('div','ap-hub-add');const input=el('input');input.type='text';input.placeholder='Új cél egy mondatban…';input.value=draft;input.oninput=()=>{draft=input.value;};
+ const add=el('div','ap-hub-add');const input=el('input');input.type='text';input.placeholder='Új cél egy mondatban…';input.setAttribute('aria-label','Új autopilótacél');input.value=draft;input.oninput=()=>{draft=input.value;};
  const save=async()=>{if(input.value.trim().length<8){toast('Írd le egy mondatban, min dolgozzon.');return;}await op('autopilot_goal_add',{text:input.value});draft='';last='';refresh();};
- input.onkeydown=e=>{if(e.key==='Enter')act(save);};add.append(input,button('Hozzáadás',()=>act(save)));goals.append(add);f.append(goals);
+ input.onkeydown=e=>{if(e.key==='Enter')act(save);};add.append(input,button('Hozzáadás',()=>act(save)));goals.append(add);goalsPanel.append(goals);f.append(goalsPanel);
  // What it did, per project.
- if(d.projects&&d.projects.length){const pr=section('Projektenként','mit csinált az Autopilóta');for(const p of d.projects){const det=el('details','improve-log');det.open=hub.dataset['p_'+p.project]==='1';det.ontoggle=()=>{hub.dataset['p_'+p.project]=det.open?'1':'';};det.append(el('summary','',p.name+' · utoljára '+ago(p.items[0].at)));for(const x of p.items){const row=el('div','improve-event');row.append(el('time','',clock(x.at)),el('strong','',x.kind),el('span','',x.text));det.append(row);}pr.append(det);}f.append(pr);}
+ const history=el('details','ap-fold');history.open=hub.dataset.history==='1';history.ontoggle=()=>{hub.dataset.history=history.open?'1':'';};history.append(el('summary','','Előzmények és eredmények'));
+ if(d.projects&&d.projects.length){const pr=section('Projektenként','mit csinált az Autopilóta');for(const p of d.projects){const det=el('details','improve-log');det.open=hub.dataset['p_'+p.project]==='1';det.ontoggle=()=>{hub.dataset['p_'+p.project]=det.open?'1':'';};det.append(el('summary','',p.name+' · utoljára '+ago(p.items[0].at)));for(const x of p.items){const row=el('div','improve-event');row.append(el('time','',clock(x.at)),el('strong','',x.kind),el('span','',x.text));det.append(row);}pr.append(det);}history.append(pr);}
  // Missions.
  if(d.missions.length){const m=section('Küldetések','több lépéses, önállóan futó munkák');
   for(const x of d.missions){const label={active:'fut',paused:'szünetel',draft:'vázlat',done:'kész',failed:'megállt'}[x.status]||x.status;const row=el('div','ap-hub-row '+(x.status==='active'?'running':'queued'));row.append(el('span','improve-dot'));
@@ -77,12 +79,13 @@ function build(d){
  const imp=section('Sürgős fejlesztések',d.improve.counts.sos+' SOS · '+d.improve.counts.high+' fontos · összesen '+d.improve.total);
  if(!d.improve.top.length)imp.append(el('p','improve-empty','Nincs sürgős tétel.'));
  for(const i of d.improve.top){const row=el('div','ap-hub-row '+(i.working?'running':'queued'));row.append(el('span','improve-tag improve-urgency urgency-'+i.urgency,i.urgency_label));const text=el('div','ap-hub-text');text.append(el('span','',i.title),el('small','',(i.evidence||i.why||'').split('\n')[0].slice(0,150)));row.append(text);imp.append(row);}
- imp.append(button('Összes fejlesztés megnyitása',()=>window.showImprove&&act(window.showImprove),'secondary'));f.append(imp);
+ imp.append(button('Összes fejlesztés megnyitása',()=>window.showImprove&&act(window.showImprove),'secondary'));if(d.improve.top.length)f.append(imp);
  // Finished and recent, folded.
  const done=el('details','improve-log');done.append(el('summary','','Elkészült és történt az elmúlt napban · '+(d.finished.length+d.recent.length)));
  for(const x of d.finished){const row=el('div','improve-event');row.append(el('time','',clock(x.at)),el('strong','',x.kind),el('span','',x.text+(x.project?' · '+x.project:'')));done.append(row);}
  for(const x of d.recent){const row=el('div','improve-event');row.append(el('time','',clock(x.at)),el('strong','',x.kind),el('span','',x.text+(x.times?' ×'+x.times:'')));done.append(row);}
- done.open=hub.dataset.done==='1';done.ontoggle=()=>{hub.dataset.done=done.open?'1':'';};f.append(done);
+ done.open=hub.dataset.done==='1';done.ontoggle=()=>{hub.dataset.done=done.open?'1':'';};history.append(done);f.append(history);
+ if(d.learning){const learn=el('details','ap-fold');learn.open=hub.dataset.learning==='1';learn.ontoggle=()=>{hub.dataset.learning=learn.open?'1':'';};learn.append(el('summary','','Tanuló mód · '+(d.learning.enabled?'bekapcsolva':'kikapcsolva')),learningSection(d.learning));f.append(learn);}
  return f;
 }
 // The one switch over everything self-starting, and the full list grouped by project (owner 13 Nov: no new menu item).
@@ -92,7 +95,7 @@ function pauseStrip(a,withLink){
  const state=a.paused?(busy?'paused busy':'paused'):'running';
  const box=el('section','ap-hub-box ap-pause ap-state '+state);
  const head=el('div','ap-state-head');
- head.append(el('strong','ap-state-title',a.paused?'⏸ MINDEN ÁLL':'▶ FUT'));
+ head.append(el('strong','ap-state-title',a.paused?'Automatikus indítás szünetel':'Automatikus indítás engedélyezve'));
  const nums=[a.running.length+' munka fut',(a.queued||[]).length+' vár',listening?listening+' csatornát figyel az élő adás figyelő':'nincs figyelés',held?held+' ütemezett feltöltés '+(a.paused?'tartva':'vár az időpontjára'):'nincs ütemezett feltöltés'];
  head.append(el('span','ap-state-nums',nums.join(' · ')));box.append(head);
  box.append(el('p','ap-hub-state',a.paused?(busy?'Szünet van, de még '+busy+' munka fut vagy vár. A „Mindent leállít” megszakítja őket.':'Semmi nem fut és semmi nem indul magától: se gyártás, se figyelés, se feltöltés. Amit te kérsz, az lefut.'):a.on+' önműködő folyamat van bekapcsolva. Egy kattintással mindent leállíthatsz.'));
@@ -127,7 +130,7 @@ async function refresh(){
  if(app.hidden||tab!=='overview')return;
  if(document.activeElement&&hub.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'&&document.activeElement.type==='text'&&last)return; // never rebuild under the owner's typing
  let d;try{d=await op('autopilot_overview');}catch(e){return;}
- const key=JSON.stringify([auto&&[auto.paused,auto.on,auto.running.length],d.mode,d.live.map(x=>[x.job,x.running,x.detail,x.waiting]),d.goals,d.missions,(d.projects||[]).map(p=>p.items[0].at),d.improve.counts,d.improve.top.map(i=>i.id),d.finished.length,d.recent.length]);
+ const key=JSON.stringify([auto&&[auto.paused,auto.on,auto.running.length],d.learning,auto?.queued?.length,auto?.held_posts,d.mode,d.live.map(x=>[x.job,x.running,x.detail,x.waiting]),d.goals,d.missions,(d.projects||[]).map(p=>p.items[0].at),d.improve.counts,d.improve.top.map(i=>i.id),d.finished.length,d.recent.length]);
  if(key===last)return;last=key;lastD=d;const top=app.scrollTop;renderTabs(d);hub.replaceChildren(build(d));app.scrollTop=top;
 }
 const baseSwitch=switchApp;

@@ -56,7 +56,7 @@ class WebWiring(unittest.TestCase):
 
     def test_motion_themes_are_listed_allowed_and_drawn(self):
         settings = (WEB / 'settings_ui.js').read_text(encoding='utf-8')
-        themes = json.loads(re.search(r'colorThemes=(\[.*?\]);', settings).group(1))
+        themes = json.loads(re.search(r'colorThemes=(\[.*?\]);', settings, re.DOTALL).group(1))
         ids = {t['id'] for t in themes}
         motion = (WEB / 'theme_motion.js').read_text(encoding='utf-8')
         css = (WEB / 'theme_motion.css').read_text(encoding='utf-8')
@@ -66,6 +66,26 @@ class WebWiring(unittest.TestCase):
             self.assertIn(f"'{theme}'", commander)
             self.assertIn(theme + ':{', motion)
             self.assertIn(f':root[data-theme="{theme}"]', css)
+
+    def test_picker_scenes_have_palettes_and_can_be_saved(self):
+        import sqlite3
+        from types import SimpleNamespace
+        from commander import preferences_save
+
+        settings = (WEB / 'settings_ui.js').read_text(encoding='utf-8')
+        themes = json.loads(re.search(r'colorThemes=(\[.*?\]);', settings, re.DOTALL).group(1))
+        css = (WEB / 'settings.css').read_text(encoding='utf-8')
+        with sqlite3.connect(':memory:') as db:
+            db.execute('CREATE TABLE assistant_preferences (key TEXT PRIMARY KEY, value TEXT, updated REAL)')
+            for theme in ('graphite', 'prism', 'moire', 'porcelain'):
+                with self.subTest(theme=theme):
+                    spec = next(t for t in themes if t['id'] == theme)
+                    self.assertTrue(spec['motion'])
+                    self.assertIn(f'[data-theme-preview="{theme}"]', css)
+                    self.assertIn(f':root[data-theme="{theme}"]', css)
+                    preferences_save(SimpleNamespace(db=db), {'theme': theme, 'motion': False})
+                    self.assertEqual(dict(db.execute('SELECT key, value FROM assistant_preferences')),
+                                     {'theme': json.dumps(theme), 'motion': 'false'})
 
     def test_new_layers_load_after_the_ones_they_extend(self):
         index = (WEB / 'index.html').read_text(encoding='utf-8')
