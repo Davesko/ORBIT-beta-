@@ -1,4 +1,4 @@
-# ORBIT · v1.0 beta
+# ORBIT · v1.3 beta
 
 Személyes AI-asszisztens és alkotóstúdió macOS-re, ami a saját gépeden fut. Egy fő chat az összes projektedhez, ügynökcsapatok, memória, ami megtanul téged, email-kezelés, képek és videók – helyi AI-modellekkel.
 
@@ -39,6 +39,18 @@ A két projekt az első induláskor magától megjelenik, csak el kell indítani
 3. **Leállítás:** Autopilóta oldal → **⏹ Mindent leállít**.
 
 A részletes működés: `orbit_app/STREAM-WATCH.md`.
+
+## Animációs stúdió
+
+Kész, indítható projekt: egy pálcikaember főszereplő, minden videóban új, második személyben narrált történet,
+Short vagy hosszú fekvő videó. Nyisd meg az **Animációs stúdió** projektet → **Projekt → Új videó**. Frissítéskor a
+már telepített ORBIT-okba is egyszer bekerül (ha kitörlöd, nem jön vissza). Működési elv: **[ANIM-STUDIO.md](ANIM-STUDIO.md)**.
+
+## Közös memória
+
+Több ORBIT megoszthatja egymással a munkatudását (módszerek, projekt-tippek, működő API-k), és tanul a
+másokétól, szerver nélkül, Syncthinggel, aláírt csomagokban. Kulcs nincs a tárban: mindenki a saját gépén hozza
+létre, összekapcsolni az ujjlenyomatok cseréjével lehet. Lépések: **[KOZOS-MEMORIA.md](KOZOS-MEMORIA.md)**.
 
 ## Eltávolítás
 

@@ -35,7 +35,8 @@ function renderMemory(){const pane=$('memoryApp'),d=memoryData;if(!d)return;cons
  state.textContent=(d.enabled?(d.learned_at?'Utoljára tanult: '+new Date(d.learned_at*1000).toLocaleString('hu-HU',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'Hamarosan kezd tanulni a beszélgetéseidből.'):'A tanulás szünetel.')+(d.waiting?' · még '+d.waiting+' üzenetet olvas el':'')+(g&&g.pending?' · '+g.pending+' emlék vár összekötésre':'');
  strip.append(state);pane.append(strip);
  const tools=el('div','tool-row mem-tools'),seg=el('div','mem-seg');
- for(const [v,label] of [['graph','◉ Gráf'],['list','☰ Lista']]){const b=el('button','mem-seg-btn'+(memoryView===v?' active':''),label);b.setAttribute('aria-pressed',String(memoryView===v));b.onclick=()=>setMemoryView(v);seg.append(b);}
+ for(const [v,label] of [['graph','◉ Gráf'],['list','☰ Lista'],['shared','⇄ Közös memória']]){const b=el('button','mem-seg-btn'+(memoryView===v?' active':''),label);b.setAttribute('aria-pressed',String(memoryView===v));b.onclick=()=>setMemoryView(v);seg.append(b);}
+ if(memoryView==='shared'){tools.append(seg);pane.append(tools);if(window.renderSharedMemory)window.renderSharedMemory(pane);return;}
  const search=el('input','tool-search');search.id='memorySearch';search.placeholder=memoryView==='graph'?'Keresés a gráfban… (kiemeli a találatokat)':'Keresés az emlékek között…';search.value=memoryQuery;search.setAttribute('aria-label','Keresés a memóriában');let timer;
  search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{memoryQuery=search.value;if(memoryView==='graph')memoryRedraw?.();else act(loadMemory);},memoryView==='graph'?60:250);};
  tools.append(seg,search,button('＋ Új emlék',async()=>memoryEdit(null),'secondary'),button('Rendezés',async()=>{toast((await memoryOp('memory_tidy')).message);await loadMemory();},'secondary'),button('Újraolvasás',async()=>{const r=await memoryOp('memory_relink');toast(r.pending+' emléket olvas újra a háttérben a gráfhoz.');await loadMemory();},'secondary'),button('Munkamódszerek',()=>act(openSkills),'secondary'));
@@ -76,7 +77,8 @@ function editSkill(skill=null,builtin=false){const body=el('div');body.append(fi
    before the first frame; it only moves again while a node is dragged, and not at all with reduced motion. */
 let memoryRedraw=null;
 function memoryNorm(t){return String(t||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase();}
-function renderMemoryGraph(pane,g,d){
+/* opt (Közös memória): side(panel,node,helpers) draws its own side panel; nodes may carry color, angle and radius hints. */
+function renderMemoryGraph(pane,g,d,opt={}){
  const wrap=el('div','mem-graph'),stage=el('div','mem-stage'),side=el('aside','mem-side'),canvas=el('canvas','mem-canvas');
  canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Memóriagráf: te középen, körülötted az entitások és az emlékek. A pontok kattinthatók; a lista nézet ugyanezt szövegesen mutatja.');
  const legend=el('div','mem-legend');
@@ -96,21 +98,24 @@ function renderMemoryGraph(pane,g,d){
  for(const n of nodes){
   n.r=n.type==='user'?26:n.type==='entity'?Math.min(22,9+Math.sqrt(n.degree||1)*2.6):Math.min(9,4.5+Math.sqrt(n.uses||0)*1.2);
   if(n.type==='user'){n.x=0;n.y=0;n.fixed=true;continue;}
-  const ang=(n.type==='entity'?groupAngle[n.group]||0:rand()*Math.PI*2)+(rand()-.5)*1.2,rad=n.type==='entity'?170+rand()*60:300+rand()*90;
+  const ang=(n.angle!=null?n.angle:n.type==='entity'?groupAngle[n.group]||0:rand()*Math.PI*2)+(rand()-.5)*(n.angle!=null&&n.group==='peer'?.1:n.angle!=null?(n.type==='memory'?1.9:1.1):1.2),rad=n.radius!=null?n.radius*(.9+rand()*.25):n.type==='entity'?170+rand()*60:300+rand()*90;
   n.x=Math.cos(ang)*rad;n.y=Math.sin(ang)*rad;n.vx=0;n.vy=0;
  }
  const rest={relation:220,derived:240,mention:85,memory:150};
  function tick(alpha){
   for(let i=0;i<nodes.length;i++){const a=nodes[i];for(let j=i+1;j<nodes.length;j++){const b=nodes[j];let dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy||.01;if(d2>250000)continue;const d=Math.sqrt(d2),min=a.r+b.r+14;let f=(a.type==='memory'&&b.type==='memory'?1100:a.type==='entity'&&b.type==='entity'?5200:3000)/d2;if(d<min)f+=(min-d)*.08;dx/=d;dy/=d;if(!a.fixed){a.vx-=dx*f*alpha;a.vy-=dy*f*alpha;}if(!b.fixed){b.vx+=dx*f*alpha;b.vy+=dy*f*alpha;}}}
   for(const l of links){const a=l.a,b=l.b;let dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||.01;const k=(l.type==='mention'?.09:.05)*alpha,f=(d-(rest[l.type]||120))*k;dx/=d;dy/=d;if(!a.fixed){a.vx+=dx*f;a.vy+=dy*f;}if(!b.fixed){b.vx-=dx*f;b.vy-=dy*f;}}
-  for(const n of nodes){if(n.fixed)continue;n.vx-=n.x*.004*alpha;n.vy-=n.y*.004*alpha;n.vx*=.82;n.vy*=.82;n.x+=n.vx;n.y+=n.vy;}
+  // A crowded start (hundreds of received facts) must not blow the layout up: the speed of a node is capped.
+  for(const n of nodes){if(n.fixed)continue;n.vx-=n.x*.004*alpha;n.vy-=n.y*.004*alpha;n.vx=Math.max(-30,Math.min(30,n.vx*.82||0));n.vy=Math.max(-30,Math.min(30,n.vy*.82||0));n.x+=n.vx;n.y+=n.vy;}
  }
  const settle=nodes.length>350?140:260;for(let i=0;i<settle;i++)tick(1-i/settle*.85);
  // ---- view ---------------------------------------------------------------------------------------------
  let scale=1,ox=0,oy=0,hover=null,drag=null,alpha=0,frame=0,fitted=false,moved=false;
  const selectedId=()=>memorySelected&&byId.has(memorySelected)?memorySelected:'';
  function fit(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const n of nodes){x0=Math.min(x0,n.x-n.r);y0=Math.min(y0,n.y-n.r);x1=Math.max(x1,n.x+n.r);y1=Math.max(y1,n.y+n.r);}scale=Math.max(.35,Math.min(1.15,Math.min(w/(x1-x0+160),h/(y1-y0+160))));ox=w/2-(x0+x1)/2*scale;oy=h/2-(y0+y1)/2*scale;fitted=true;}
- const visible=n=>n.type==='user'||(n.type==='memory'?!memoryHidden.has('memories'):!memoryHidden.has(n.group));
+ // opt.collapse: facts stay folded into their topic until the topic (or one of them) is selected or searched for.
+ let opened=null;
+ const visible=n=>n.type==='user'||(n.type==='memory'?!memoryHidden.has('memories')&&(!opt.collapse||(opened&&opened.has(n.id))||(memoryQuery.trim()&&matches(n))):!memoryHidden.has(n.group));
  function matches(n){const q=memoryNorm(memoryQuery).trim();return !q||memoryNorm(n.label).includes(q);}
  function neighbours(id){const s=new Set([id]);for(const l of links)if(l.source===id)s.add(l.target);else if(l.target===id)s.add(l.source);return s;}
  function draw(){
@@ -120,7 +125,7 @@ function renderMemoryGraph(pane,g,d){
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
   // Labels follow the theme: a light theme gets dark text on a light halo.
   const css=getComputedStyle(document.documentElement),ink=(css.getPropertyValue('--theme-text')||'#f2eefc').trim(),paper=(css.getPropertyValue('--theme-bg')||'#0c0c14').trim(),soft=(css.getPropertyValue('--theme-muted')||'#cfcbe2').trim();
-  const sel=selectedId(),focus=sel?neighbours(sel):null,q=memoryNorm(memoryQuery).trim();
+  const sel=selectedId(),focus=sel?neighbours(sel):null,q=memoryNorm(memoryQuery).trim();opened=focus;
   const dim=n=>(focus&&!focus.has(n.id))||(q&&!matches(n));
   ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
   // halo behind the owner
@@ -140,11 +145,12 @@ function renderMemoryGraph(pane,g,d){
   ctx.globalAlpha=1;
   for(const n of nodes){
    if(!visible(n))continue;const faded=dim(n);ctx.globalAlpha=faded?.16:1;
-   const color=n.type==='user'?ENTITY_COLOR.user:n.type==='entity'?ENTITY_COLOR[n.group]||'#8be4ff':MEMORY_COLOR[n.group]||'#c9c5da';
+   const color=n.color||(n.type==='user'?ENTITY_COLOR.user:n.type==='entity'?ENTITY_COLOR[n.group]||'#8be4ff':MEMORY_COLOR[n.group]||'#c9c5da');
    if(n.type!=='memory'&&!faded){ctx.shadowColor=color;ctx.shadowBlur=(n.type==='user'?28:14);}
    if(n.type==='user'){const gr=ctx.createRadialGradient(-8,-8,4,0,0,n.r);gr.addColorStop(0,'#ffffff');gr.addColorStop(1,'#b48cff');ctx.fillStyle=gr;}else ctx.fillStyle=color;
    ctx.beginPath();if(n.type==='memory'){const s=n.r;ctx.roundRect?ctx.roundRect(n.x-s,n.y-s,s*2,s*2,s*.6):ctx.rect(n.x-s,n.y-s,s*2,s*2);}else ctx.arc(n.x,n.y,n.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
    if(n.type==='memory'&&n.source==='manual'){ctx.strokeStyle='#ffffff';ctx.lineWidth=1.2/scale;ctx.stroke();}
+   if(n.ring&&!faded){ctx.strokeStyle=n.ring;ctx.lineWidth=(n.type==='memory'?1.6:2.4)/scale;ctx.beginPath();ctx.arc(n.x,n.y,n.r+(n.type==='memory'?2.5:4)/scale,0,Math.PI*2);ctx.stroke();}
    if(n.id===sel||n===hover){ctx.strokeStyle='#ffffff';ctx.lineWidth=2/scale;ctx.beginPath();ctx.arc(n.x,n.y,n.r+5,0,Math.PI*2);ctx.stroke();}
   }
   // labels: the owner and entities always; memories when close, hovered or selected
@@ -185,12 +191,13 @@ function renderMemoryGraph(pane,g,d){
  // ---- side panel ---------------------------------------------------------------------------------------
  const names=new Map(nodes.map(n=>[n.id,n.label]));
  function memoryOf(node){return d.memories.find(m=>m.key===node.key)||{key:node.key,display:node.label,kind:node.group};}
- function chip(n){const b=el('button','mem-chip');const dot=el('i');dot.style.background=n.type==='entity'?ENTITY_COLOR[n.group]:n.type==='user'?ENTITY_COLOR.user:MEMORY_COLOR[n.group];b.append(dot,el('span','',n.type==='memory'&&n.label.length>70?n.label.slice(0,68)+'…':n.label));b.onclick=()=>select(n.id,true);return b;}
+ function chip(n){const b=el('button','mem-chip');const dot=el('i');dot.style.background=n.color||(n.type==='entity'?ENTITY_COLOR[n.group]:n.type==='user'?ENTITY_COLOR.user:MEMORY_COLOR[n.group]);b.append(dot,el('span','',n.type==='memory'&&n.label.length>70?n.label.slice(0,68)+'…':n.label));b.onclick=()=>select(n.id,true);return b;}
  function section(title,items){const s=el('section','mem-section');s.append(el('h3','',title));const box=el('div','mem-chips');box.append(...items);s.append(box);return s;}
  function relationRow(l,from){const other=l.source===from?l.b:l.a,out=l.source===from;const row=el('button','mem-rel'+(l.invalid_at?' past':''));const dot=el('i');dot.style.background=other.type==='entity'?ENTITY_COLOR[other.group]:other.type==='user'?ENTITY_COLOR.user:MEMORY_COLOR[other.group];row.append(el('span','mem-rel-label',out?l.label+' →':'← '+l.label),dot,el('span','mem-rel-target',other.label.length>60?other.label.slice(0,58)+'…':other.label));
   const when=l.invalid_at?'korábban · '+memoryDate(l.invalid_at)+'-ig':l.valid_from?'óta: '+memoryDate(l.valid_from):l.type==='derived'?(l.evidence||1)+' emlékből következtetve':'';if(when)row.append(el('small','',when));row.onclick=()=>select(other.id,true);return row;}
  function renderSide(){
   side.replaceChildren();const id=selectedId(),n=id?byId.get(id):null;
+  if(opt.side){opt.side(side,n,{select,chip,section,relationRow,links,byId,nodes});return;}
   if(!n){
    if(d.profile){const card=el('button','mem-profile');card.append(el('span','eyebrow','ÍGY ISMERLEK'),el('p','',d.profile.display));card.onclick=()=>memoryEdit(d.profile);side.append(card);}
    const user=byId.get('user');if(user){const rels=links.filter(l=>(l.source==='user'||l.target==='user')&&(l.type==='relation'||l.type==='derived'));if(rels.length){const s=el('section','mem-section');s.append(el('h3','','Ami a legfontosabb neked'));for(const l of rels.sort((a,b)=>(b.evidence||1)-(a.evidence||1)).slice(0,8))s.append(relationRow(l,'user'));side.append(s);}}

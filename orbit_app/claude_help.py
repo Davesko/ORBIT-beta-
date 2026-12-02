@@ -134,6 +134,8 @@ def _call(system, user, schema, timeout=TIMEOUT, model=None, purpose='writer', c
     exe = binary()
     if not exe:
         raise ValueError('nincs telepítve')
+    import cloud_quota
+    cloud_quota.check('claude')        # 2 Dec: a used-up plan is not asked again until it resets
     cmd = [exe, '-p', '--output-format', 'json', '--no-session-persistence', '--tools', '',
            '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands',
            '--exclude-dynamic-system-prompt-sections', '--system-prompt', system]
@@ -150,9 +152,11 @@ def _call(system, user, schema, timeout=TIMEOUT, model=None, purpose='writer', c
     try:
         out = json.loads(p.stdout or '{}')
     except ValueError:
+        cloud_quota.note('claude', (p.stdout or '')[-600:] + ' ' + (p.stderr or '')[-600:])
         raise ValueError('értelmezhetetlen válasz: ' + (p.stdout or p.stderr)[:200])
     _usage_log(out, model or 'default', purpose)
     if out.get('is_error'):
+        cloud_quota.note('claude', str(out.get('result') or '') + ' ' + str(out.get('terminal_reason') or '') + ' ' + (p.stderr or '')[-400:])
         raise ValueError(str(out.get('result') or out.get('terminal_reason') or 'hiba')[:200])
     return out
 
@@ -309,6 +313,9 @@ def _save(value):
 def available(root=None, force=False):
     """True when Claude answers here (cached; a failed check is repeated after CHECK_EVERY)."""
     if mode(root) == 'off' or not binary():
+        return False
+    import cloud_quota
+    if cloud_quota.until('claude'):
         return False
     st = state()
     if not force and st.get('at') and time.time() - st['at'] < (CHECK_EVERY if not st.get('ok') else 6 * 3600):

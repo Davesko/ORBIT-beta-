@@ -160,7 +160,7 @@ def validate_response(result,data):
 def unavailable(error):
  """Provider availability problems (quota, rate limit, disabled, no answer), not bad requests."""
  text=str(error).casefold()
- return any(x in text for x in ('kvóta','sebességkorlát','nincs beállítva','ki van kapcsolva','kapcsol','időkeret','nem válaszolt','429','503','rate limit','quota','overloaded','unavailable'))
+ return any(x in text for x in ('kvóta','sebességkorlát','nincs beállítva','ki van kapcsolva','kapcsol','időkeret','nem válaszolt','429','503','rate limit','quota','elfogyott a keret','usage limit','credit','overloaded','unavailable'))
 
 def request(route,data=None,timeout=8):
  from model_hub import request as local,models

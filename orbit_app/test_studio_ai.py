@@ -16,6 +16,9 @@ class StudioAI(unittest.TestCase):
         p = mock.patch.object(studio_ai, '_state_file', return_value=self.root / 'state.json')
         p.start()
         self.addCleanup(p.stop)
+        q = mock.patch('cloud_quota._file', return_value=self.root / 'quota.json')    # the real allowance state must not decide a test
+        q.start()
+        self.addCleanup(q.stop)
 
     def test_chatgpt_is_the_default_and_every_step_goes_to_it(self):
         import codex_help

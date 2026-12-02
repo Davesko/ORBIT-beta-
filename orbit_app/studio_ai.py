@@ -8,6 +8,8 @@ Config: <Orbit>/anim-ai.json
   judge_model  ChatGPT model that looks at frames (default gpt-6.2-sol)
   steps        "all" (default for ChatGPT: every writer step, the drawing specs included) | "key" (outline + editor only)
   daily_limit  writer + judge calls per day (default 150)
+  plan_review  ChatGPT reads and fixes the whole shot plan before drawing (default true; owner, 2 Dec)
+  frame_judge  ChatGPT also judges the finished frames in the Frame step (default false since 2 Dec: it reviews the draft instead)
 Every failure (no login, plan limit, timeout, broken JSON) goes on with the local model, exactly as before.
 """
 import json
@@ -15,7 +17,8 @@ import time
 from pathlib import Path
 
 KEY_STEPS = ('outline', 'review')
-DEFAULTS = dict(provider='chatgpt', model='gpt-6.2-sol', judge_model='gpt-6.2-sol', steps='all', daily_limit=150)
+DEFAULTS = dict(provider='chatgpt', model='gpt-6.2-sol', judge_model='gpt-6.2-sol', steps='all', daily_limit=150,
+                plan_review=True, frame_judge=False)
 COOLDOWN = 20 * 60      # after a failed call the next ones go local for this long
 
 
@@ -36,6 +39,9 @@ def _state_file():
 
 
 def failed(why):
+    import cloud_quota
+    if isinstance(why, cloud_quota.Exhausted) or cloud_quota.note(config().get('provider') or 'chatgpt', str(why)):
+        return          # a used-up allowance waits for its own reset time, not this 20-minute pause
     try:
         f = _state_file()
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -73,6 +79,9 @@ def provider(root=None):
     p = cfg['provider']
     if p not in ('chatgpt', 'claude') or _cooling():
         return None
+    import cloud_quota
+    if cloud_quota.until(p):
+        return None         # 2 Dec: allowance used up; each task goes on locally or skips (cloud_quota.TASKS)
     try:
         if calls_today() >= int(cfg.get('daily_limit') or DEFAULTS['daily_limit']):
             return None
@@ -130,6 +139,11 @@ def judge(question, images, schema, timeout=300, root=None):
 
 def can_judge(root=None):
     return provider(root) == 'chatgpt'
+
+
+def frame_judge(root=None):
+    """ChatGPT looking at the Frame step's renders (owner, 2 Dec: [request])."""
+    return bool(config(root).get('frame_judge')) and can_judge(root)
 
 
 IMPROVE_PROMPT = ('You are the development lead of ORBIT\'s stickman animation studio (code-drawn stick figures, narrated '

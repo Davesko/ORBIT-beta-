@@ -70,8 +70,27 @@ def clip(ffmpeg, item, W, H, fps):
     tmp.replace(out)
 
 
+def daylight(src):
+    """How much of a picture looks like daylight (2 Dec: night-shift stories came back with blue skies and sunlit trees):
+    bright sky-blue in the upper half and bright sunlit green anywhere. Night pictures measured <0.003 / <0.002, the daylight
+    ones of the same episode >0.008 / >0.012."""
+    img = cv2.imread(str(src), cv2.IMREAD_COLOR)
+    if img is None:
+        return None
+    img = cv2.resize(img, (480, round(480 * img.shape[0] / img.shape[1])), interpolation=cv2.INTER_AREA)
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    h, s, v = hsv[..., 0].astype(int), hsv[..., 1], hsv[..., 2]
+    top = slice(0, img.shape[0] // 2)
+    blue = float(((h >= 88) & (h <= 118) & (s > 50) & (v > 150))[top].mean())
+    green = float(((h >= 30) & (h <= 85) & (s > 70) & (v > 110)).mean())
+    return dict(blue=round(blue, 4), green=round(green, 4), day=blue > .008 or green > .012)
+
+
 def main(path):
     req = json.loads(Path(path).read_text())
+    if req.get('light'):
+        print(json.dumps(dict(light={p: daylight(p) for p in req['light']})))
+        return
     W, H, fps = int(req['width']), int(req['height']), int(req['fps'])
     for item in req['clips']:
         clip(req['ffmpeg'], item, W, H, fps)

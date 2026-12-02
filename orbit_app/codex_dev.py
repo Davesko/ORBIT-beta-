@@ -460,6 +460,14 @@ def run(sid):
             _save(d)
             time.sleep(300)
             continue
+        import cloud_quota
+        blocked = cloud_quota.until('chatgpt')
+        if blocked:
+            # 2 Dec (owner): coding is not left to a local model; the cycle is skipped until the allowance returns
+            d['now'] = f"kimarad: elfogyott a ChatGPT kerete, {time.strftime('%H:%M', time.localtime(blocked))}-kor folytatja"
+            _save(d)
+            time.sleep(max(60, min(blocked - time.time(), d['until'] - time.time(), 1800)))
+            continue
         d['pid'] = os.getpid()
         try:
             entry = cycle(d)

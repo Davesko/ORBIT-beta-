@@ -147,7 +147,17 @@ MEME_PROMPTS.update(
            'for follow-through, continuous motion for the whole shot, mouths synced to the voice track. Put outlined boxless '
            'captions where the clip leaves empty space, never over a face, hand or prop. Verify duration, portrait export and '
            'decoding; save locally for review.')
-ROLES={step:(value[0], 'Szereplők és képi világ' if step=='art' else value[1],value[2],MEME_PROMPTS[step])
+# 2 Dec (owner): [request] — Plot hands the whole shot plan to ChatGPT before drawing; Frame no longer sends it frames.
+#
+DEC1_MEME_PROMPTS=dict(MEME_PROMPTS)
+MEME_PROMPTS.update(
+    script=MEME_PROMPTS['script']+' When the shot plan is whole, ChatGPT reviews the draft and may change, remove or add any '
+           'instruction of any shot (narration, camera, place, figures and moves, props, close-ups, cards, moving things, sounds, '
+           'effects, on-screen tag) before anything is drawn.',
+    render=MEME_PROMPTS['render']+' The finished frames are checked by the local vision model only; ChatGPT already reviewed '
+           'the draft.')
+STEP_ROLES=dict(script='Jelenetterv · ChatGPT tervezet-szemle', render='Animáció és exportellenőrzés (ChatGPT nélkül)')
+ROLES={step:(value[0], 'Szereplők és képi világ' if step=='art' else STEP_ROLES.get(step,value[1]),value[2],MEME_PROMPTS[step])
        for step,value in ROLES.items()}
 BIBLE = {
     'series': 'Tiny Disasters', 'version': 1,
@@ -324,7 +334,7 @@ def install_team(s, pid):
         destination=room_for(step)
         if not s.db.execute('SELECT 1 FROM agents WHERE id=?',(ids[step],)).fetchone():
             s.save_agent(dict(id=ids[step],project=pid,room=destination,name=name,role=role,color=color,model='auto',prompt=prompt,tools=[]))
-        elif s.agent(ids[step])['prompt'] in (LEGACY_PROMPTS[step],PRIOR_MEME_PROMPTS[step],NOV9_MEME_PROMPTS[step]):
+        elif s.agent(ids[step])['prompt'] in (LEGACY_PROMPTS[step],PRIOR_MEME_PROMPTS[step],NOV9_MEME_PROMPTS[step],DEC1_MEME_PROMPTS[step]):
             s.save_agent(dict(s.agent(ids[step]),role=role,prompt=prompt))
     if migrate:
         with s.db:
@@ -835,7 +845,7 @@ def run_step(s,job):
     s.job_stage(job['id'],'story',ROLES[step][1],input_text=brief)
     if step=='hook':
         context=episode_ideas(s,job,brief)
-        custom='' if agent['prompt'] in (ROLES[step][3],LEGACY_PROMPTS[step],PRIOR_MEME_PROMPTS[step],NOV9_MEME_PROMPTS[step]) else ' Optional project guidance: '+agent['prompt']
+        custom='' if agent['prompt'] in (ROLES[step][3],LEGACY_PROMPTS[step],PRIOR_MEME_PROMPTS[step],NOV9_MEME_PROMPTS[step],DEC1_MEME_PROMPTS[step]) else ' Optional project guidance: '+agent['prompt']
         instruction=('Write an original short visual story for the provided story arc. Start on an arresting physical event, '
                      'not a generic introduction. Use a fresh world and cast for every episode. Mystery, comedy, discovery and '
                      'choice each need their own kind of consequence. Treat recent_ideas_to_avoid as already used. '
@@ -1039,7 +1049,7 @@ def run_step(s,job):
             data['beats']=[dict(beat=beat,framing=framing,seconds=round(frames/24,3),
                                 max_voice_words=max(3,round(frames/24*2.7)))
                            for beat,frames,framing in story_episode.layout(selected,seconds)]
-            custom='' if agent['prompt'] in (ROLES[step][3],LEGACY_PROMPTS[step],PRIOR_MEME_PROMPTS[step],NOV9_MEME_PROMPTS[step]) else ' Optional project guidance: '+agent['prompt']
+            custom='' if agent['prompt'] in (ROLES[step][3],LEGACY_PROMPTS[step],PRIOR_MEME_PROMPTS[step],NOV9_MEME_PROMPTS[step],DEC1_MEME_PROMPTS[step]) else ' Optional project guidance: '+agent['prompt']
             instruction=('Open on a visually readable conflict within one second. Use the provided beat sequence exactly. '
                          'Plan a different starting composition, '
                          'physical action and ending state for each beat. Every change must affect the next scene. '

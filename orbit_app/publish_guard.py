@@ -10,7 +10,14 @@ GAP = 150 * 60
 
 
 def managed(row):
-    return row['key'] == KEY
+    """The Clip Farm channel. Once the owner gives that channel its own rhythm (1 Dec 2026: Shortsfarmer became The Night
+    Fixer for the Képtörténet stúdió) it is an ordinary channel: no Clip Farm-only routing, gap or reach breaker."""
+    if row['key'] != KEY:
+        return False
+    try:
+        return not isinstance(json.loads(row['meta'] or '{}').get('cadence'), dict)
+    except (ValueError, TypeError):
+        return True
 
 
 def intelligent(row):

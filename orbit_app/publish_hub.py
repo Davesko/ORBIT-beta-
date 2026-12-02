@@ -584,7 +584,7 @@ def run_post(s, job):
     acc = account(s, p['account'])
     if plan.is_misrouted(s,acc,p):
         s.db.execute("UPDATE social_posts SET status='cancelled',finished=?,error=? WHERE id=?",
-                     (time.time(),'A Shortsfarmer automatikája a Clip Farm videóit fogadja.',p['id']))
+                     (time.time(),'A Clip Farm-csatorna automatikája csak a Clip Farm videóit fogadja.',p['id']))
         s.db.commit()
         return 'Az eltérő projektből ütemezett feltöltést visszavontam.'
     import publish_guard as guard

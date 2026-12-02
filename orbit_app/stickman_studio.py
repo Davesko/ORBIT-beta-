@@ -232,7 +232,19 @@ STYLE = (
     'shot of the whole place with the route, the hero in the front of the picture with the trouble behind. A recurring '
     'side person has a routine (comes every night at the same time) that pays off at the end. Each fix is a real object '
     'used in a clever way and SHOWN as it is built, and each real fact has a close-up with a short label (insert.label '
-    '"ABOUT 15 LB", "90 MINUTES").')
+    '"ABOUT 15 LB", "90 MINUTES").'
+    # 2 Dec (owner): [request]
+    ' PLOT TWISTS AND VARIED PROGRESS: the viewer must never be able to guess the next five minutes. (1) TWISTS: plant at least '
+    'two twists (one in a Short): something shown early as harmless (a sound, a person, a note, an object, a rule) turns out to '
+    'mean something else later, and the reveal changes what you must do; the clue is fair and visible on screen before the '
+    'reveal; the biggest twist comes after the low point and flips the ending (the rescuer is the danger, the exit was the trap, '
+    'the "problem" was protecting you, the friendly voice wanted something). (2) EVERY CHAPTER ENDS ON A TURN: the fix works but '
+    'reveals a worse problem, a plan is wrecked from outside, a person is not who they seemed, a false win; the next chapter '
+    'starts from that turn, never from a reset. (3) VARIED PROGRESS: each chapter moves the goal forward in a DIFFERENT way '
+    '(progress): escape, build, search, defend, race against the clock, trade or bargain, discover a secret, rescue someone, '
+    'sneak past, repair, chase, trick; never two chapters of the same kind in a row, and the places, objects and pace change '
+    'with it (a quiet search, then a loud race). (4) STAKES RISE: each chapter costs more than the last and the clock gets '
+    'tighter; one chapter goes the wrong way (a step back, something lost) so the win feels earned.')
 
 # 26 Nov (owner): [request] -- ORBIT draws these hand close-ups itself (stickman_hands), so the writer builds the
 #
@@ -337,6 +349,9 @@ SECTION_SCHEMA = {'type': 'object', 'properties': {'hud': {'type': 'string'}, 'h
 ADD_SCHEMA = {'type': 'object', 'properties': {'additions': {'type': 'array', 'items': dict(SHOT, properties=dict(SHOT['properties'], after={'type': 'integer'}),
                                                                                          required=['after', 'say', 'kind', 'place'])}},
               'required': ['additions']}
+PROGRESS = ('escape', 'build', 'search', 'defend', 'race', 'trade', 'discover', 'rescue', 'sneak', 'repair', 'chase', 'trick')
+TWIST = {'type': 'object', 'properties': {'setup': {'type': 'string'}, 'reveal': {'type': 'string'}, 'planted_in': {'type': 'integer'},
+                                          'revealed_in': {'type': 'integer'}}, 'required': ['setup', 'reveal']}
 OUTLINE_SCHEMA = {'type': 'object', 'properties': {
     'title': {'type': 'string'}, 'hook': {'type': 'string'}, 'premise': {'type': 'string'}, 'goal': {'type': 'string'},
     'counter': {'type': 'string'}, 'running_line': {'type': 'string'}, 'music': _enum(('suspense', 'wonder', 'epic', 'sneaky', 'happy', 'pulse')),
@@ -347,11 +362,13 @@ OUTLINE_SCHEMA = {'type': 'object', 'properties': {
     'support': {'type': 'object', 'properties': {'needed': {'type': 'boolean'}, 'role': {'type': 'string'}, 'enters': {'type': 'string'}}},
     'chapters': {'type': 'array', 'items': {'type': 'object', 'properties': {'title': {'type': 'string'}, 'label': {'type': 'string'}, 'say': {'type': 'string'},
                                                                          'place': {'type': 'string'}, 'summary': {'type': 'string'}, 'solution': {'type': 'string'},
+                                                                         'turn': {'type': 'string'}, 'progress': _enum(PROGRESS),
                                                                          'steps': {'type': 'array', 'items': {'type': 'object', 'properties': {
                                                                              'do': {'type': 'string'}, 'result': {'type': 'string'}}, 'required': ['do', 'result']}}},
                                             'required': ['title', 'summary', 'solution', 'steps']}},
     'conditions': {'type': 'array', 'items': {'type': 'object', 'properties': {'problem': {'type': 'string'}, 'handled_by': {'type': 'string'}}, 'required': ['problem', 'handled_by']}},
     'ending': {'type': 'string'},
+    'twists': {'type': 'array', 'items': TWIST},
     'key_object': {'type': 'object', 'properties': {'name': {'type': 'string'}, 'drawn_as': {'type': 'string'}}}}, 'required': ['title', 'hook', 'mission', 'question', 'premise', 'goal', 'places', 'chapters', 'low_point', 'resolution', 'ending', 'conditions']}
 
 
@@ -808,6 +825,7 @@ def clean_outline(o, kind, sections):
         chapters.append(dict(title=' '.join(str(c.get('title') or '').split())[:40], label=' '.join(str(c.get('label') or '').split())[:20],
                              say=' '.join(str(c.get('say') or '').split())[:80], summary=' '.join(str(c.get('summary') or '').split())[:500],
                              solution=' '.join(str(c.get('solution') or '').split())[:400], place=slug(c.get('place')),
+                             turn=' '.join(str(c.get('turn') or '').split())[:300], progress=c.get('progress') if c.get('progress') in PROGRESS else '',
                              steps=[dict(do=' '.join(str(x.get('do') or '').split())[:160], result=' '.join(str(x.get('result') or '').split())[:160])
                                     for x in c.get('steps') or [] if isinstance(x, dict) and x.get('do')][:6]))
     # 25 Nov Carousel and Shelter: the writer copied the style example ("PROBLEM 1" or "RULE 2" or "DAY 12") as a menu and mixed
@@ -830,6 +848,7 @@ def clean_outline(o, kind, sections):
                 conditions=[dict(problem=' '.join(str(c.get('problem') or '').split())[:160], handled_by=' '.join(str(c.get('handled_by') or '').split())[:200])
                             for c in (o.get('conditions') or []) if isinstance(c, dict)][:8],
                 chapters=chapters, ending=' '.join(str(o['ending']).split())[:400],
+                twists=clean_twists(o.get('twists'), len(chapters)),
                 key_object=key_object_of(o))
 
 
@@ -1209,7 +1228,94 @@ def repair_outline(s, job, o, sections, kind, rounds=3):
             break
         o = answer_states(tidy_steps(o))
         problem = outline_problem(o, sections, kind)
+    if not problem:
+        twist_doctor(s, job, o, kind)
     return o, problem
+
+
+def clean_twists(raw, chapters):
+    out = []
+    for t in raw if isinstance(raw, list) else []:
+        if not isinstance(t, dict):
+            continue
+        setup, reveal = ' '.join(str(t.get('setup') or '').split())[:300], ' '.join(str(t.get('reveal') or '').split())[:300]
+        if len(setup) < 12 or len(reveal) < 12:
+            continue
+        x = dict(setup=setup, reveal=reveal)
+        for k in ('planted_in', 'revealed_in'):
+            if type(t.get(k)) is int and 0 <= t[k] < max(1, chapters):
+                x[k] = t[k]
+        if 'planted_in' in x and 'revealed_in' in x and x['planted_in'] > x['revealed_in']:
+            x['planted_in'], x['revealed_in'] = x['revealed_in'], x['planted_in']
+        out.append(x)
+    return out[:4]
+
+
+def twist_problem(o, kind):
+    """What the outline lacks for the owner's 2 Dec ask (twists, a turn per chapter, varied progress); '' when it holds."""
+    chapters = [c for c in o.get('chapters') or [] if isinstance(c, dict)]
+    need = 1 if kind == 'short' or len(chapters) < 2 else 2
+    have = clean_twists(o.get('twists'), len(chapters))
+    if len(have) < need:
+        return f'twists: plant {need} twist(s), each a setup the viewer sees early and a later reveal that changes what you must do (you gave {len(have)})'
+    flat = [i for i, c in enumerate(chapters[:-1]) if len(' '.join(str(c.get('turn') or '').split())) < 12]
+    if len(chapters) > 1 and flat:
+        return 'chapters ' + ', '.join(str(i) for i in flat) + ' end without a turn: each needs the surprise at its end that changes the plan'
+    kinds = [c.get('progress') for c in chapters]
+    if len(chapters) >= 3:
+        if any(k not in PROGRESS for k in kinds):
+            return 'every chapter needs its progress kind (' + ', '.join(PROGRESS) + ')'
+        if any(a == b for a, b in zip(kinds, kinds[1:])) or len(set(kinds)) < 3:
+            return 'progress repeats (' + ', '.join(kinds) + '): each chapter moves the goal in a different way, never the same kind twice in a row'
+    return ''
+
+
+TWIST_SCHEMA = {'type': 'object', 'properties': {
+    'chapters': {'type': 'array', 'items': {'type': 'object', 'properties': {'index': {'type': 'integer'}, 'turn': {'type': 'string'}, 'progress': _enum(PROGRESS),
+                                                                            'summary': {'type': 'string'}}, 'required': ['index']}},
+    'twists': {'type': 'array', 'items': TWIST}}, 'required': ['chapters', 'twists']}
+
+
+def twist_doctor(s, job, o, kind, rounds=2):
+    """2 Dec (owner: [request]): the story doctor adds what twist_problem misses: the twists, each
+    chapter's closing turn and a different kind of progress per chapter, keeping the plot, places, solutions and steps. Never
+    fatal: a story the doctor cannot mend goes on as it is, with the gap noted."""
+    for n in range(rounds):
+        problem = twist_problem(o, kind)
+        if not problem:
+            o['twist_check'] = dict(status='ok', rounds=n)
+            return True
+        s.job_stage(job['id'], 'story', f'Történetdoktor: csavarok és fordulatok a vázlatba · {n + 1}/{rounds}', details=problem[:600])
+        chapters = [c for c in o.get('chapters') or [] if isinstance(c, dict)]
+        data = dict(problem=problem, title=o.get('title'), hook=o.get('hook'), premise=o.get('premise'), mission=o.get('mission'),
+                    low_point=o.get('low_point'), resolution=o.get('resolution'), ending=o.get('ending'), twists=o.get('twists') or [],
+                    chapters=[dict(index=i, title=c.get('title'), summary=c.get('summary'), solution=c.get('solution'), turn=c.get('turn'),
+                                   progress=c.get('progress')) for i, c in enumerate(chapters)], progress_kinds=list(PROGRESS))
+        try:
+            got = ask(s, job, STYLE + ' You are the story doctor of this outline. Fix exactly what problem says and make the story '
+                      'surprising: give twists (setup the viewer sees early and takes as harmless, planted_in, reveal that changes what '
+                      'you must do, revealed_in; the biggest after the low point), a turn at the end of every chapter that changes the '
+                      'plan, and a different progress kind for each chapter (never the same twice in a row). You may sharpen a '
+                      'chapter summary so its turn and progress fit, but keep its problem, place, solution and steps, the cast and '
+                      'the ending. Return only the changed chapters (index plus fields) and the full twists list.', data, TWIST_SCHEMA,
+                      temperature=.7, predict=1800, budget=360, claude='outline')
+        except ValueError as error:
+            o['twist_check'] = dict(status='failed', note=str(error)[:160])
+            return False
+        for c in got.get('chapters') or []:
+            if isinstance(c, dict) and type(c.get('index')) is int and 0 <= c['index'] < len(chapters):
+                ch = chapters[c['index']]
+                if len(str(c.get('turn') or '').strip()) >= 12:
+                    ch['turn'] = ' '.join(str(c['turn']).split())[:300]
+                if c.get('progress') in PROGRESS:
+                    ch['progress'] = c['progress']
+                if len(str(c.get('summary') or '').strip()) >= 12:
+                    ch['summary'] = ' '.join(str(c['summary']).split())[:500]
+        if clean_twists(got.get('twists'), len(chapters)):
+            o['twists'] = got['twists']
+    left = twist_problem(o, kind)
+    o['twist_check'] = dict(status='ok' if not left else 'gap', note=left[:200], rounds=rounds)
+    return not left
 
 
 def story_inbox(s):
@@ -1280,13 +1386,18 @@ def write_outline(s, job, cfg, brief, kind, seconds):
                       'plain sentence, solution is the clever fix in one sentence with its numbers and what it costs, steps are 4 to 6 '
                       'actions you can SEE that carry it out in order with no moment skipped (you get the thing, bring it, put it in place, make it work), '
                       'one hand action each: do starts with "You" and a physical action with an object that is really '
-                      'there, result is what visibly changes), '
+                      'there, result is what visibly changes; turn is the surprise at the END of the chapter that changes the plan and '
+                      'starts the next one (one plain sentence, something you can see), progress is HOW this chapter moves the goal, '
+                      'one of ' + ', '.join(PROGRESS) + ', never the same kind twice in a row), '
                       if chapters else 'chapters (exactly ONE problem: a Short holds one simple problem a child understands in one '
                       'sentence, and its clever solution SHOWN as 4 to 6 steps you can see, in order with no moment skipped, the heart of the video. title is 1-3 words like '
                       '"The glass", summary is what goes wrong in one plain sentence, solution is the idea in one sentence with its number, '
                       'steps: do starts with "You" and a physical action with an object that is really there ("You drag the fire hose to '
                       'the door."), result is what visibly changes ("Water sprays across the ice."); the last step can be the price it '
-                      'costs), ')
+                      'costs; turn is the twist that flips it near the end), ')
+                   + 'twists (' + ('one twist' if not chapters else 'two or three twists') + ': setup = what the viewer SEES early '
+                   'and takes as harmless, planted_in = the chapter index (from 0) where it is shown, reveal = what it really '
+                   'means and how it changes what you must do, revealed_in = the later chapter index where it turns the story), '
                    + 'conditions (EVERY trouble the story raises, each with problem and handled_by: no light, cold, rising water, a locked door, a number '
                    'that runs out; handled_by names the object or the action that deals with it, and the same thing appears in the steps: if the power is out you '
                    'find a flashlight or get it back, if it is cold something keeps you warm; never leave a trouble in the air), '
@@ -2794,7 +2905,12 @@ def write_sections(s, job, cfg, outline):
                       'final shot that answers the question with the payoff and the callback to the first line. A cut every 1-2 '
                       'sentences, use EVERY place of the outline (each in at least two shots, moving between them as the story goes), one card or meter for the key number, no title shots. ' if kind == 'short' else
                       'A chapter part starts with its title shot saying the chapter line, shows the chapter\'s problem and then its '
-                      'solution step by step in the chapter\'s place, and has at least one card or meter and one insert. ') +
+                      'solution step by step in the chapter\'s place, and has at least one card or meter and one insert. '
+                      'It moves the goal the way chapter.progress says (a search looks and sounds different from a race or a trick), '
+                      'and ENDS on chapter.turn, shown big as its own shots: the surprise is the last thing of the part, never '
+                      'explained away. A twist of outline.twists whose planted_in is this chapter is SHOWN here as a clear, casual '
+                      'picture (a wide or insert) without hinting at its meaning; one whose revealed_in is this chapter is revealed '
+                      'here, with a shot that calls back to the setup picture. ') +
                    'hud is the on-screen counter text at this point of the story (e.g. "DAY 3"), empty if outline.counter is empty; '
                    'hud_note is a 2-4 word status line under the clock on the paper tag that changes as the story does ("DANA · ON SHIFT", '
                    '"POWER · OFF", "SHUTTER · DOWN"), or empty.')
@@ -2825,7 +2941,7 @@ def write_sections(s, job, cfg, outline):
                     pass
             s.job_stage(job['id'], 'story', f"A helyi AI írja a narrációt és a jeleneteket · {n + 1}/{len(sections)}")
             chapter = outline['chapters'][part['chapter']] if 'chapter' in part and part['chapter'] < len(outline['chapters']) else None
-            data = dict(outline={k: outline.get(k) for k in ('title', 'hook', 'question', 'premise', 'goal', 'counter', 'running_line', 'places', 'support', 'chapters', 'low_point', 'ending', 'key_object')},
+            data = dict(outline={k: outline.get(k) for k in ('title', 'hook', 'question', 'premise', 'goal', 'counter', 'running_line', 'places', 'support', 'chapters', 'low_point', 'ending', 'key_object', 'twists')},
                         part=part['name'], part_words=int(part['words'] * (1. if ai else 1.35)), chapter=chapter,   # the local writer delivers ~70 % of what it is asked (16 Nov trials)
                         story_so_far=' '.join(story)[-1400:])
             if outline.get('conditions'):
@@ -3449,6 +3565,278 @@ def require_script_review(s, job, shots, plan):
     if plan['contract']['errors']:
         raise ValueError('A történet javítást igényel: ' + ' '.join(plan['contract']['errors']))
     return shots
+
+
+# ------------------------------------------------------------------ ChatGPT reads the draft (2 Dec)
+# Owner, 2 Dec: [request] The finished shot plan (every instruction the later agents follow: narration, camera,
+#
+# place, figures and their moves, props, close-ups, cards, moving things, sounds, effects, on-screen tag) goes to ChatGPT
+# once, before anything is drawn; it may change any of them, drop shots or add new ones. Every change is checked against
+# what the renderer can draw; anything else is left out. A failed call keeps the draft as it was.
+PLAN_REVIEW_FIELDS = ('say', 'kind', 'place', 'actors', 'insert_what', 'label', 'card', 'moving', 'crowd', 'fx', 'sign', 'pov',
+                      'sound', 'sound_what', 'hud', 'hud_note', 'clock')
+PLAN_ACTOR = {'type': 'object', 'properties': {'who': {'type': 'string'}, 'name': {'type': 'string'}, 'action': _enum(rig.ACTIONS),
+                                              'expression': _enum(rig.EXPRESSIONS), 'prop': _enum(rig.PROPS), 'x': {'type': 'number'},
+                                              'to': {'type': 'number'}, 'face': _enum(('left', 'right'))}, 'required': ['who', 'action']}
+PLAN_SHOT = {'type': 'object', 'properties': {
+    'say': {'type': 'string'}, 'kind': _enum(KINDS), 'place': {'type': 'string'}, 'actors': {'type': 'array', 'items': PLAN_ACTOR},
+    'insert_what': {'type': 'string'}, 'label': {'type': 'string'}, 'card': CARD, 'moving': SHOT['properties']['moving'],
+    'crowd': SHOT['properties']['crowd'], 'fx': _enum(('none',) + FX), 'sign': SHOT['properties']['sign'], 'pov': _enum(POVS),
+    'sound': _enum(SFX), 'sound_what': {'type': 'string'}, 'hud': {'type': 'string'}, 'hud_note': {'type': 'string'}, 'clock': {'type': 'string'}}}
+PLAN_REVIEW_SCHEMA = {'type': 'object', 'properties': {
+    'problems': {'type': 'array', 'items': {'type': 'string'}},
+    'edits': {'type': 'array', 'items': dict(PLAN_SHOT, properties=dict(PLAN_SHOT['properties'], index={'type': 'integer'}), required=['index'])},
+    'remove': {'type': 'array', 'items': {'type': 'integer'}},
+    'add': {'type': 'array', 'items': dict(PLAN_SHOT, properties=dict(PLAN_SHOT['properties'], after={'type': 'integer'}), required=['after', 'say', 'kind'])}},
+    'required': ['problems', 'edits', 'remove', 'add']}
+PLAN_REVIEW_PROMPT = (
+    'You are the director of ORBIT\'s stickman animation studio and you review the WHOLE shot plan of one narrated second-person '
+    'video BEFORE anything is drawn. Every field of every shot is an instruction the later agents follow exactly: say = the '
+    'narration read over the shot; kind = the camera (wide, medium, close, top = from above, crowd, pov = through a gap or window, '
+    'insert = a drawn close-up of a THING named in insert_what with an optional arrow label, card = an info card, title = a chapter '
+    'title card); place = id of one of places; actors = the figures (who: main = the hero "you", support = the second character, '
+    'extra:<kind> = anyone else, kinds from extras; action, expression and prop from their lists; x = position 0.15 left to 0.85 '
+    'right; to = where they walk to; face = left/right); moving = drawn moving things (kind from motions, what it is, where); crowd; '
+    'fx = a screen effect; sign = text on a wall sign; sound = a sound effect; hud / hud_note / clock = the paper tag in the corner. '
+    'Find what would make the finished video weak or wrong and fix it in the plan: the picture must SHOW what the sentence says '
+    '(the hero doing the action with the right prop, the thing itself in an insert, the right place), no long run of figures only '
+    'standing, staring or thinking, no shot whose camera hides the action, varied cameras and angles (a cut every 2-3 s), the key '
+    'object visible when it matters, cards only where a number matters and saying the same number as the words, the tag and clock '
+    'consistent and never going back, sounds and effects only where the words make them, narration that contradicts itself or '
+    'the picture, twists that are told but never planted on screen first, chapters that end without their turn, progress that '
+    'feels the same chapter after chapter (vary the pace, places and cameras). You may change ANY field of any shot (edits: index + only the fields that change; actors replaces the whole '
+    'list), remove shots that add nothing (remove: indexes; never a chapter title) and add missing shots (add: after = the index it '
+    'follows, all its fields). Keep the plot, the cast and the length: changed narration stays the same voice ("you", present '
+    'tense, plain words) and about the same length, never a new character, place or plot turn. Use only values from the given '
+    'lists. Name each fault you fixed in problems (Hungarian, short). Return empty lists when the plan is already good.')
+
+
+def fclamp(value, low, high, default):
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return default
+    return round(min(high, max(low, v)), 3) if v == v else default
+
+
+def plan_actor(a, place_kind):
+    if not isinstance(a, dict):
+        return None
+    who = str(a.get('who') or '')
+    if who not in ('main', 'support'):
+        kind = who.split(':', 1)[-1]
+        if kind not in rig.EXTRAS:
+            return None
+        who = 'extra:' + kind
+    out = dict(who=who, action=rig.action_of(a.get('action')), expression=rig.expression_of(a.get('expression')),
+               prop=rig.prop_of(a.get('prop')), x=fclamp(a.get('x'), .12, .88, .5))
+    if who.startswith('extra:') and str(a.get('name') or '').strip():
+        out['name'] = ' '.join(str(a['name']).split())[:24]
+    if a.get('to') is not None and place_kind != 'close':
+        to = fclamp(a.get('to'), .12, .88, out['x'])
+        if abs(to - out['x']) > .05:
+            out['to'] = to
+            if out['action'] not in rig.TRAVEL:
+                out['action'] = 'walk'
+    if a.get('face') in ('left', 'right'):
+        out['face'] = a['face']
+    return out
+
+
+def plan_patch(shot, patch, ids):
+    """`patch` (ChatGPT's changed fields) applied to `shot` in place when the renderer can draw them; the names of the fields changed."""
+    changed = []
+    if 'say' in patch and isinstance(patch['say'], str):
+        say = re.sub(r'\s*\[[^\]]*\]\s*', ' ', ' '.join(patch['say'].split())).strip()[:260]
+        if say and not re.search(r'\bcard\.(?:type|title|value|label|note)\s*:', say, re.I) and say != shot.get('say'):
+            shot['say'] = say
+            changed.append('say')
+    if patch.get('kind') in KINDS and patch['kind'] != shot.get('kind'):
+        shot['kind'] = patch['kind']
+        changed.append('kind')
+    if isinstance(patch.get('place'), str):
+        p = slug(patch['place'])
+        known = p if p in ids else next((i for i in ids if i in p or p in i), None)
+        if known and known != shot.get('place'):
+            shot['place'] = known
+            shot.pop('place_given', None)
+            changed.append('place')
+    for key in ('sound_what', 'label'):
+        if isinstance(patch.get(key), str):
+            shot[key] = ' '.join(patch[key].split())[:60 if key == 'sound_what' else 24]
+            changed.append(key)
+    if isinstance(patch.get('insert_what'), str):
+        what = ' '.join(patch['insert_what'].split())[:200]
+        if len(what) >= 4 and not re.search(r'\b(hands?|fingers?|face|faces|person|people|man|woman|body|eyes?|arms?|feet|legs?)\b', what, re.I):
+            shot['insert_what'] = what
+            changed.append('insert_what')
+    if patch.get('sound') in SFX:
+        shot['sound'] = patch['sound']
+        changed.append('sound')
+    if 'fx' in patch:
+        if patch['fx'] in FX:
+            shot['fx'] = patch['fx']
+            changed.append('fx')
+        elif patch['fx'] == 'none' and shot.pop('fx', None):
+            changed.append('fx')
+    if patch.get('pov') in POVS:
+        shot['pov'] = patch['pov']
+        changed.append('pov')
+    if isinstance(patch.get('sign'), dict):
+        text = ' '.join(str(patch['sign'].get('text') or '').split())[:22]
+        if text:
+            shot['sign'] = dict(text=text, style=patch['sign'].get('style') if patch['sign'].get('style') in SIGNS else 'info')
+        else:
+            shot.pop('sign', None)
+        changed.append('sign')
+    if 'card' in patch:
+        card = clean_card(patch['card'])
+        if card:
+            shot['card'] = card
+            changed.append('card')
+    if isinstance(patch.get('moving'), list):
+        moves = [dict(kind=m['kind'], what=' '.join(str(m.get('what') or '').split())[:60],
+                      where=m.get('where') if m.get('where') in moving_fx.WHERE else 'center',
+                      colour=str(m.get('colour') or '').lower()[:12], label=' '.join(str(m.get('label') or '').split())[:22])
+                 for m in patch['moving'][:3] if isinstance(m, dict) and m.get('kind') in moving_fx.MOTIONS and m['kind'] != 'door_slide']
+        if moves:
+            shot['moving'] = moves
+        else:
+            shot.pop('moving', None)
+        changed.append('moving')
+    if 'crowd' in patch:
+        c = patch['crowd']
+        if isinstance(c, dict) and c.get('kind') in rig.EXTRAS and clamp(c.get('count'), 0, 30, 8) > 0:
+            shot['crowd'] = dict(kind=c['kind'], count=clamp(c.get('count'), 1, 30, 8), action=rig.action_of(c.get('action')),
+                                 avoid=[a['x'] for a in shot.get('actors') or []])
+        else:
+            shot.pop('crowd', None)
+        changed.append('crowd')
+    if isinstance(patch.get('hud'), str):
+        shot['hud'] = clean_hud(patch['hud'])
+        changed.append('hud')
+    if isinstance(patch.get('hud_note'), str):
+        shot['hud_note'] = ' '.join(patch['hud_note'].upper().split())[:28]
+        changed.append('hud_note')
+    if isinstance(patch.get('clock'), str) and re.fullmatch(r'\d{1,2}:\d{2}(?:\s?[AP]M)?', patch['clock'].strip(), re.I):
+        shot['clock'] = patch['clock'].strip().upper()
+        changed.append('clock')
+    kind = shot.get('kind')
+    if isinstance(patch.get('actors'), list):
+        actors = [a for a in (plan_actor(a, kind) for a in patch['actors'][:5]) if a]
+        shot['actors'] = actors
+        changed.append('actors')
+    # what the camera needs to be drawable at all
+    if kind in ('card', 'title') and not shot.get('card'):
+        if kind == 'title' and shot.get('say'):
+            shot['card'] = dict(type='title', title=re.sub(r'^.*?\.\s*', '', shot['say']).rstrip('.')[:40] or shot['say'][:40])
+        else:
+            shot['kind'] = 'medium'
+    if shot.get('kind') == 'insert' and not shot.get('insert_what'):
+        shot['kind'] = 'close'
+    if shot.get('kind') not in ('card', 'title'):
+        shot.pop('card', None)
+    if shot.get('kind') in ('card', 'title', 'insert'):
+        shot['actors'] = []
+        shot.pop('moving', None) if shot.get('kind') != 'insert' else None
+    elif not shot.get('actors') and not shot.get('crowd') and shot.get('kind') not in ('wide', 'top', 'pov'):
+        shot['actors'] = [dict(who='main', action='idle', expression='neutral', prop='none', x=.5)]
+    if shot.get('kind') == 'close' and shot.get('actors'):
+        shot['actors'] = shot['actors'][:1]
+        shot['actors'][0]['x'] = .5
+        shot['actors'][0].pop('to', None)
+    if 'actors' in changed and len(shot['actors']) >= 2:
+        taken = []
+        for a in shot['actors']:
+            while any(abs(a['x'] - x) < .16 for x in taken) and len(taken) < 5:
+                a['x'] = .12 + (a['x'] + .27 - .12) % .76
+            taken.append(a['x'])
+    if changed:
+        shot['reviewed_by'] = 'plan_review'
+    return changed
+
+
+def plan_view(shot, i):
+    keep = {k: shot[k] for k in PLAN_REVIEW_FIELDS if shot.get(k) not in (None, '', [], {})}
+    if keep.get('crowd'):
+        keep['crowd'] = {k: v for k, v in keep['crowd'].items() if k != 'avoid'}
+    return dict(index=i, **keep)
+
+
+def plan_review(s, job, plan):
+    """ChatGPT's read of the whole draft before drawing (see PLAN_REVIEW_PROMPT); plan['plan_review'] says what it did."""
+    import studio_ai
+    shots = plan.get('shots') or []
+    if not studio_ai.config(s.root).get('plan_review', True) or len(shots) < 4:
+        return 0
+    who = studio_ai.wants('review', s.root)
+    if not who:
+        # 2 Dec (owner): with the allowance used up a local model would not do this job well, so the step is left out
+        import cloud_quota
+        p = studio_ai.config(s.root).get('provider') or 'chatgpt'
+        u = cloud_quota.until(p)
+        note = (f"{cloud_quota.label(p)} kerete elfogyott ({time.strftime('%H:%M', time.localtime(u))}-ig): kihagyva, mert "
+                + cloud_quota.TASKS['anim-plan-review'][1]) if u else 'nincs elérhető ChatGPT (kikapcsolva vagy hiba utáni szünet)'
+        plan['plan_review'] = dict(status='skipped', note=note)
+        s.job_stage(job['id'], 'story', 'A tervezet-szemle kimarad: ' + note)
+        return 0
+    ids = [p['id'] for p in plan.get('places') or [] if isinstance(p, dict) and p.get('id')]
+    data = dict(outline={k: plan.get(k) for k in ('title', 'hook', 'premise', 'mission', 'goal', 'counter', 'low_point', 'resolution', 'ending', 'key_object', 'twists')},
+                chapters=[dict(index=n, title=c.get('title'), place=c.get('place'), summary=c.get('summary'), solution=c.get('solution'),
+                               turn=c.get('turn'), progress=c.get('progress'))
+                          for n, c in enumerate(plan.get('chapters') or []) if isinstance(c, dict)],
+                places=[dict(id=p.get('id'), name=p.get('name'), drawn_as=p.get('drawn_as')) for p in plan.get('places') or [] if isinstance(p, dict)],
+                kinds=list(KINDS), actions=list(rig.ACTIONS), expressions=list(rig.EXPRESSIONS), props=list(rig.PROPS),
+                extras=list(rig.EXTRAS), motions=list(moving_fx.MOTIONS), where=list(moving_fx.WHERE), fx=list(FX), sounds=list(SFX),
+                signs=list(SIGNS), povs=list(POVS), seconds=plan.get('seconds'), video=plan.get('kind'),
+                shots=[plan_view(x, i) for i, x in enumerate(shots)])
+    s.job_stage(job['id'], 'story', f'{studio_ai.label(who)} átnézi és javítja a tervezetet ({len(shots)} jelenet)')
+    started = time.time()
+    try:
+        got = studio_ai.ask_json(PLAN_REVIEW_PROMPT, data, PLAN_REVIEW_SCHEMA, timeout=900, root=s.root)
+    except (ValueError, OSError) as error:
+        studio_ai.failed(error)
+        plan['plan_review'] = dict(status='failed', note=str(error)[:200], by=who)
+        s.job_stage(job['id'], 'story', f'{studio_ai.label(who)} nem nézte át a tervezetet, marad az eredeti', details=str(error)[:300])
+        return 0
+    n = len(shots)
+    edits = [e for e in got.get('edits') or [] if isinstance(e, dict) and type(e.get('index')) is int and 0 <= e['index'] < n]
+    changes = []
+    for e in edits:
+        if shots[e['index']].get('kind') == 'title' and e.get('kind') not in (None, 'title'):
+            continue        # the chapter structure stays
+        fields = plan_patch(shots[e['index']], e, ids)
+        if fields:
+            changes.append(dict(index=e['index'], fields=fields))
+    titles = {i for i, x in enumerate(shots) if x.get('kind') == 'title'}
+    drop = sorted({i for i in got.get('remove') or [] if type(i) is int and 0 <= i < n and i not in titles})[:max(1, n // 7)]
+    adds = []
+    for a in (got.get('add') or [])[:max(2, n // 5)]:
+        if not isinstance(a, dict) or type(a.get('after')) is not int or not -1 <= a['after'] < n or not str(a.get('say') or '').strip():
+            continue
+        base = shots[max(0, a['after'])]
+        new = dict(say='', kind='wide', place=base.get('place'), hud=base.get('hud', ''), actors=[], sound='none')
+        for k in ('hud_note', 'clock', 'weather'):
+            if base.get(k):
+                new[k] = base[k]
+        fields = plan_patch(new, a, ids)
+        if new.get('say') and fields:
+            adds.append((a['after'], new))
+    if drop or adds:
+        out = []
+        if any(after == -1 for after, _ in adds):
+            out += [x for after, x in adds if after == -1]
+        for i, x in enumerate(shots):
+            if i not in drop:
+                out.append(x)
+            out += [y for after, y in adds if after == i]
+        shots[:] = out
+    problems = [' '.join(str(p).split())[:200] for p in got.get('problems') or [] if str(p).strip()][:20]
+    plan['plan_review'] = dict(status='done', by=who, model=studio_ai.config(s.root).get('model'), edited=len(changes), removed=len(drop),
+                               added=len(adds), problems=problems, changes=changes[:80], seconds=round(time.time() - started, 1), at=time.time())
+    s.job_stage(job['id'], 'story', f'{studio_ai.label(who)} a tervezetben: {len(changes)} jelenet javítva, {len(drop)} törölve, {len(adds)} új',
+                details='\n'.join(problems)[:1200])
+    return len(changes) + len(drop) + len(adds)
 
 
 def recover_frame_review(s, job, run, plan, cfg):
@@ -5156,6 +5544,10 @@ def run_step(s, job):
         find_tools(result['shots'])
         from story_contract import finalize
         finalize(result, result['shots'])
+        if plan_review(s, job, result):         # 2 Dec: ChatGPT reads and fixes the whole draft before anything is drawn
+            staging.places(result['shots'], result.get('places') or [], result.get('chapters') or [])
+            find_tools(result['shots'])
+            finalize(result, result['shots'])
         recall_mechanics(s, result['shots'])
         result['words'] = words_of(result['shots'])
     elif step == 'continuity':
@@ -5432,11 +5824,13 @@ def render(s, job, run, plan, cfg):
         # 30 Nov (owner): [request] — ideas for the next videos
         import studio_ai
         report_now = json.loads(s.safe_path(job['project'], f'runs/{run}/stickman-render-check.json').read_text())
-        try:
-            s.job_stage(job['id'], 'story_export', 'ChatGPT szemle a kész videóról')
-            report_now['gpt_review'] = gpt_review(s, job['project'], run, '', job['id'])
-        except Exception:
-            pass
+        if studio_ai.frame_judge(s.root):     # 2 Dec: off by default; the Publish page's own check still scores the video
+            try:
+                s.job_stage(job['id'], 'story_export', 'ChatGPT szemle a kész videóról')
+                report_now['gpt_review'] = gpt_review(s, job['project'], run, '', job['id'])
+            except Exception:
+                pass
+        report_now['plan_review'] = plan.get('plan_review')
         added = studio_ai.improve(s, job['project'], dict(report_now, title=plan.get('title')))
         if added:
             s.job_stage(job['id'], 'story_export', f'{added} fejlesztési javaslat a stúdióhoz (Fejlesztés oldal)')
@@ -5507,7 +5901,8 @@ def visual_review(s, jid, video, coverage, production, folder, wait=0):
     import studio_ai
     import stickman_rig
     # 30 Nov (owner): [request]
-    gpt = studio_ai.can_judge(s.root)
+    # 2 Dec (owner): ChatGPT reads the draft (plan_review) instead of the finished frames; anim-ai.json frame_judge: true brings it back
+    gpt = studio_ai.frame_judge(s.root)
     have = [m.get('name') for m in model_hub.models()]
     model = next((m for m in story_animation.JUDGES if m in have), None)
     if not model and not gpt:

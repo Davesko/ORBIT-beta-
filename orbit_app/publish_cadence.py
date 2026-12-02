@@ -13,9 +13,12 @@ from datetime import date, datetime, timedelta
 from publish_plan import TZ
 
 DEFAULT = dict(long_every_days=2, long_at='18:00', short_start=1, short_after=2, ramp_after_days=14,
-               short_window=['09:00', '23:00'], short_gap_minutes=120, ahead_days=2, privacy='public', on=True)
+               short_window=['09:00', '23:00'], short_gap_minutes=120, ahead_days=2, privacy='public', on=True,
+               min_long_seconds=0, min_score=70)
 PROMO = re.compile(r'^stickman-([0-9a-f]{32})-promo(\d+)$')
-LONG = re.compile(r'^stickman-([0-9a-f]{32})$')
+# a long episode of the animation studio (stickman-<run>) or of the Képtörténet stúdió (still-<run>, The Night Fixer, 1 Dec 2026)
+LONG = re.compile(r'^(?:stickman|still)-([0-9a-f]{32})$')
+STILL = re.compile(r'^still-[0-9a-f]{32}$')
 
 
 def meta(row):
@@ -42,6 +45,8 @@ def save(s, aid, project, **changes):
     c = dict(m.get('cadence') or {}, project=project, **{k: v for k, v in changes.items() if k in DEFAULT or k == 'anchor'})
     c.setdefault('anchor', datetime.now(TZ).date().isoformat())
     m.update(cadence=c, types=[], auto=False)
+    for k in ('slots', 'per_day', 'scheduling_mode', 'timing_signature', 'reach_cadence_version'):
+        m.pop(k, None)       # an old daily-slot schedule (e.g. the former Clip Farm channel) must not limit the rhythm
     s.db.execute('UPDATE social_accounts SET meta=? WHERE id=?', (json.dumps(m), aid))
     s.db.commit()
     return config(hub.account(s, aid))
@@ -85,9 +90,16 @@ def pool(s, c):
     for v in hub.videos(s, project=c['project']):
         row = s.db.execute('SELECT path FROM artifacts WHERE id=?', (v['id'],)).fetchone()
         stem = (row['path'] if row else '').rsplit('/', 1)[-1].rsplit('.', 1)[0]
-        if v['hidden'] or not v.get('quality') or v['quality'].get('status') != 'verified':
+        if v['hidden']:
             continue
-        if LONG.match(stem) and v['short'] is False:
+        if STILL.match(stem):
+            # the still studio has no maker's 'verified' mark: its own render check feeds the score (publish_library.evidence)
+            if v['short'] is False and (v.get('score') or 0) >= float(c['min_score']) and (v.get('duration') or 0) >= float(c['min_long_seconds']):
+                longs.append(dict(v, run=run_of(stem)))
+            continue
+        if not v.get('quality') or v['quality'].get('status') != 'verified':
+            continue
+        if LONG.match(stem) and v['short'] is False and (v.get('duration') or 0) >= float(c['min_long_seconds']):
             longs.append(dict(v, run=run_of(stem)))
         elif PROMO.match(stem) and v['short'] is not False:
             promos.append(dict(v, run=run_of(stem), part=int(PROMO.match(stem).group(2))))
@@ -97,8 +109,8 @@ def pool(s, c):
 def want_promos(s, project, run, reason):
     """Owner, 25 Nov: promo Shorts are made only for a long video that surely goes out (scheduled here) or is out.
     Scheduling happens `ahead_days` before the slot, so the promos are ready long before the first one may follow it."""
-    if not run:
-        return None
+    if not run or (s.root / 'projects' / project / 'renders' / f'still-{run}.mp4').exists():
+        return None          # promo Shorts exist only for the animation studio's episodes, not the Képtörténet stúdió's
     try:
         import stickman_studio
         return stickman_studio.request_promos(s, project, run, reason)
@@ -198,6 +210,8 @@ def tick(s, now=None):
 
 
 def describe(c):
+    if not int(c['short_start']) and not int(c['short_after']):
+        return f"{c['long_every_days']} naponta 1 hosszú videó {c['long_at']}-kor; promó Short nincs"
     return (f"{c['long_every_days']} naponta 1 hosszú videó {c['long_at']}-kor; promó Shortok véletlen időben "
             f"{c['short_window'][0]}–{c['short_window'][1]} között, naponta {c['short_start']}, "
             f"{(c['anchor'] + timedelta(days=int(c['ramp_after_days']))).strftime('%m. %d.')}-től {c['short_after']}")

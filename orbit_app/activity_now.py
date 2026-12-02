@@ -10,7 +10,7 @@ import time
 TASKS = {'stickman_review': 'Videó vizuális végellenőrzése', 'stickman_gpt_review': 'ChatGPT szemle a videóról', 'clip_song': 'Zene elemzése', 'clip_think': 'A Rendező tervez', 'clip_concepts': 'Új koncepciók', 'clip_images': 'Klip-képek rajzolása',
          'clip_locations': 'Helyszínkeresés', 'self_improve': 'Önfejlesztő elemzés', 'autopilot_tune': 'Ügynök finomhangolása',
          'trading_agents_run': 'TradingAgents-elemzés', 'trading_agents_install': 'TradingAgents telepítése', 'email_briefing': 'Levelek átnézése',
-         'memory_learn': 'Memória tanulása', 'memory_index': 'Memória indexelése', 'kobold_learn': 'Kobold-tanulás', 'model_benchmark': 'Modellmérés'}
+         'memory_learn': 'Memória tanulása', 'memory_index': 'Memória indexelése', 'kobold_learn': 'Kobold-tanulás', 'shared_sync': 'Közös memória szinkron', 'learn_round': 'Tanuló mód', 'model_benchmark': 'Modellmérés'}
 STEPS = {'hook': 'Ötlet', 'art': 'Szereplők', 'script': 'Forgatókönyv', 'continuity': 'Ellenőrzés', 'sound': 'Hang', 'render': 'Animáció'}
 
 
@@ -29,7 +29,8 @@ def snapshot(s, now=None):
     now = now or time.time()
     names = {r['id']: r['name'] for r in s.rows('SELECT id,name FROM projects')}
     agents = {r['id']: r['name'] for r in s.rows('SELECT id,name FROM agents')}
-    rows = s.rows("SELECT id,project,agent,kind,status,prompt,created,started,payload FROM jobs WHERE status IN ('running','queued') "
+    rows = s.rows("SELECT id,project,agent,kind,status,prompt,created,started,payload, count(*) OVER () AS total, sum(status='running') OVER () AS running_total, "
+                  "(SELECT label FROM job_log WHERE job=jobs.id ORDER BY created DESC,id DESC LIMIT 1) AS stage FROM jobs WHERE status IN ('running','queued') "
                   "ORDER BY CASE status WHEN 'running' THEN 0 ELSE 1 END, coalesce(started,created) LIMIT 40")
     items = []
     for r in rows:
@@ -38,9 +39,8 @@ def snapshot(s, now=None):
         except ValueError:
             payload = {}
         # A story run is six chained jobs: only its running step and the first waiting one are worth a line.
-        stage = s.db.execute('SELECT label FROM job_log WHERE job=? ORDER BY created DESC LIMIT 1', (r['id'],)).fetchone()
         items.append(dict(id=r['id'], status=r['status'], project=names.get(r['project'], r['project'] or ''), agent=agents.get(r['agent'], ''),
-                          title=title(r, payload), stage=(stage[0] if stage else '')[:120], run=payload.get('run'),
+                          title=title(r, payload), stage=(r['stage'] or '')[:120], run=payload.get('run'),
                           seconds=round(now - (r['started'] or r['created'] or now)) if r['status'] == 'running' else round(now - (r['created'] or now))))
     seen, compact = set(), []
     for it in items:
@@ -56,8 +56,9 @@ def snapshot(s, now=None):
             goals.append(dict(name=a['name'], project=names.get(a['project'], ''), goal=(cfg.get('goal') or {}).get('target')))
     except Exception:
         pass
-    running = sum(i['status'] == 'running' for i in items)
-    return dict(running=running, queued=len(items) - running, items=compact[:14], automations=goals[:8], at=now)
+    running = rows[0]['running_total'] if rows else 0
+    total = rows[0]['total'] if rows else 0
+    return dict(running=running, queued=total - running, items=compact[:14], automations=goals[:8], at=now)
 
 
 def dispatch(s, op, args=None):

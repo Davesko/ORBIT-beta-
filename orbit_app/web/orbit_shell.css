@@ -520,17 +520,28 @@
 .ap-hub-text span{overflow-wrap:anywhere;line-height:1.4}.ap-hub-text small{color:var(--theme-muted,#b5afca);overflow-wrap:anywhere}
 .ap-hub-add{display:flex;gap:8px;padding-top:8px;border-top:1px solid var(--atelier-line,#303044)}.ap-hub-add input{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--atelier-line,#303044);background:transparent;color:inherit}
 .ap-hub .improve-dot{flex:0 0 auto}.ap-hub-row>button{flex:0 0 auto}
-/* Kobold-kapcsolat */
-.kobold-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;margin:14px 0}
-.kobold-line{display:flex;flex-direction:column;gap:10px}
-.kobold-card{max-width:82%;padding:12px 14px;border:1px solid var(--atelier-line,#303044);border-radius:16px;background:var(--atelier-surface,#161721);display:flex;flex-direction:column;gap:5px}
-.kobold-card.in{align-self:flex-start;border-radius:16px 16px 16px 6px}
-.kobold-card.out{align-self:flex-end;border-color:rgba(var(--accent-rgb,53,242,197),.45);border-radius:16px 16px 6px 16px}
-.kobold-card.warn{border-color:#ff6b6b}.kobold-card p{margin:0;line-height:1.45;overflow-wrap:anywhere}
-.kobold-card small{color:var(--theme-muted,#b5afca)}.kobold-state{color:var(--theme-accent,#35f2c5)!important}
-.kobold-side{align-self:start;gap:6px}.kobold-side h3{margin:6px 0 2px;font-size:14px}.kobold-side .improve-event{cursor:pointer;grid-template-columns:60px 1fr}
-.kobold-compose select{min-width:100px}
-@media(max-width:900px){.kobold-grid{grid-template-columns:1fr}.kobold-card{max-width:100%}}
+/* Közös memória (Memória oldal) */
+.shared-memory{display:flex;flex-direction:column;gap:14px;margin:14px 0}
+.shared-box{padding:14px 16px;border:1px solid var(--atelier-line,#303044);border-radius:16px;background:var(--atelier-surface,#161721);display:flex;flex-direction:column;gap:8px}
+.shared-box h3{margin:0;font-size:15px}.shared-box p{margin:0;line-height:1.45;overflow-wrap:anywhere}
+.shared-fp{font-family:ui-monospace,Menlo,monospace;color:var(--theme-accent,#35f2c5)}
+.shared-peer{padding:10px 12px;border:1px solid var(--atelier-line,#303044);border-radius:12px;display:flex;flex-direction:column;gap:4px}
+.shared-peer.new{border-color:rgba(var(--accent-rgb,53,242,197),.6)}.shared-peer small{color:var(--theme-muted,#b5afca)}
+.shared-line{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:10px;align-items:start;padding:4px 0;border-top:1px solid rgba(255,255,255,.05)}
+.shared-line.warn .shared-op{color:#ff8b8b}.shared-op{font-size:12px;color:var(--theme-muted,#b5afca);overflow-wrap:anywhere}
+.shared-dispute{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px 0;border-top:1px solid rgba(255,255,255,.05)}.shared-dispute .improve-actions{grid-column:1/-1}
+.shared-box .tool-row input{min-width:140px}.shared-box h4{margin:8px 0 0;font-size:13px}.shared-box .tool-row input[aria-label='Saját tipp']{flex:1}
+.shared-hero{padding:14px;border-radius:16px;background:linear-gradient(135deg,rgba(53,242,197,.10),rgba(255,184,107,.10));border:1px solid var(--atelier-line,#303044);display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.shared-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.shared-nums span{display:flex;flex-direction:column;align-items:flex-start}
+.shared-nums strong{font-size:24px;line-height:1.1}.shared-nums small{color:var(--theme-muted,#b5afca);font-size:11px}
+.shared-fold{border-top:1px solid var(--atelier-line,#303044);padding:8px 0}.shared-fold summary{cursor:pointer;display:flex;justify-content:space-between;font-weight:600;font-size:13px;list-style:none}
+.shared-fold summary::-webkit-details-marker{display:none}.shared-fold summary::before{content:'›';margin-right:6px;transition:transform .15s;display:inline-block}.shared-fold[open] summary::before{transform:rotate(90deg)}
+.shared-fold summary small{margin-left:auto;padding:0 8px;border-radius:10px;background:rgba(255,255,255,.07);color:var(--theme-muted,#b5afca)}
+.shared-fold-body{display:flex;flex-direction:column;gap:6px;padding-top:8px}.shared-fold-body h4{margin:6px 0 0;font-size:12px;color:var(--theme-muted,#b5afca)}
+.mem-side .shared-line{grid-template-columns:1fr;gap:2px}.mem-side .shared-box{padding:10px 12px;margin-bottom:10px}
+.shared-learn{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);margin:8px 0}.shared-learn.ok{background:rgba(53,242,197,.12)}.shared-learn small{color:var(--theme-muted,#b5afca)}
+.shared-quote{font-style:italic;color:var(--theme-muted,#cfcbe2);line-height:1.45}
+@media(max-width:700px){.shared-line{grid-template-columns:1fr}.shared-dispute{grid-template-columns:1fr}}
 
 /* Önműködés on the Autopilóta page (13 Nov): the master pause and the power of each process. */
 .ap-pause{border-color:color-mix(in srgb,var(--theme-accent,#35f2c5) 45%,transparent)}
@@ -538,3 +549,8 @@
 .ap-pause .text-button{margin-top:6px}
 .ap-power{opacity:.85}.ap-power.code,.ap-power.send{color:#f6c177}.ap-power.analyse{color:var(--theme-muted,#9aa)}
 .ap-all .ap-hub-row.goal.off .ap-hub-text{opacity:.6}
+
+/* Tanuló mód (Autopilóta) */
+.ap-learn-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0}.ap-learn-nums span{display:flex;flex-direction:column}
+.ap-learn-nums strong{font-size:22px;line-height:1.1}.ap-learn-nums small{color:var(--theme-muted,#b5afca);font-size:11px}
+.ap-learn-detail{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;color:var(--theme-muted,#cfcbe2);margin:2px 0 10px 60px}

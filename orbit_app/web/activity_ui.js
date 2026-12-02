@@ -1,7 +1,7 @@
 /* A minimal, always-on activity strip in the main chat (owner, 12 Nov): what ORBIT is doing right now, in every project. */
 {
  const fmt=s=>{s=Math.max(0,Math.round(s||0));return s<60?s+' mp':s<3600?Math.floor(s/60)+' p':Math.floor(s/3600)+' ó '+Math.floor(s%3600/60)+' p';};
- let data=null,open=false,timer=null,busy=false;
+ let data=null,open=false,timer=null,busy=false,failed=false;
  const host=document.querySelector('#commandApp .command-topline');
  if(host){
   const wrap=el('div','act-wrap'),pill=el('button','act-pill');pill.type='button';pill.setAttribute('aria-expanded','false');pill.setAttribute('aria-label','Mit csinál most az ORBIT');
@@ -10,14 +10,23 @@
   document.addEventListener('click',e=>{if(open&&!wrap.contains(e.target)){open=false;panel.hidden=true;pill.setAttribute('aria-expanded','false');}});
   function draw(){
    const d=data;pill.replaceChildren();
+   if(open)panel.replaceChildren();
    const dot=el('i','act-dot'+(d?.running?' live':''));pill.append(dot);
-   if(!d){pill.append(el('span','','ORBIT'));return;}
-   const top=d.items.find(i=>i.status==='running');
-   const main=el('span','act-main',top?top.title:'Szabad');if(top?.project)main.title=top.project;pill.append(main);
+   const top=d?.items.find(i=>i.status==='running');
+   const label=failed?'Állapot nem elérhető':!d?'Állapot betöltése…':
+    top?top.title:d.queued?d.queued+' feladat vár':'Szabad';
+   const main=el('span','act-main',label);
+   if(top?.project)main.title=top.project;
+   pill.append(main);
+   const extra=top?d.running-1+d.queued:0;
+   pill.setAttribute('aria-label','Tevékenység · '+label+(extra?' · további feladatok: '+extra:''));
+   if(!d){
+    if(open)panel.append(el('p','act-empty',failed?'Az állapot lekérése sikertelen. Az ORBIT automatikusan újrapróbálja.':'A feladatok lekérése folyamatban van.'));
+    return;
+   }
    if(top?.stage)pill.append(el('span','act-stage',top.stage));
-   const extra=d.running-(top?1:0)+d.queued;if(extra>0)pill.append(el('b','act-count','+'+extra));
+   if(extra>0)pill.append(el('b','act-count','+'+extra));
    if(!open)return;
-   panel.replaceChildren();
    if(!d.items.length)panel.append(el('p','act-empty','Most semmi nem fut és semmi nem vár. Az ORBIT szabad.'));
    for(const i of d.items){const r=el('div','act-row '+i.status);r.append(el('i','act-dot'+(i.status==='running'?' live':'')));
     const t=el('div','act-text');t.append(el('strong','',i.title),el('small','',[i.project,i.agent,i.stage].filter(Boolean).join(' · ')));
@@ -26,8 +35,9 @@
   }
   // Polled on every page: the kobold in the header glows while anything runs (owner 12 Nov).
   async function poll(){
+   if(busy)return;
    clearTimeout(timer);
-   if(!document.hidden&&!busy){busy=true;try{data=(await call('project_app',{op:'activity_now',args:{}})).result;}catch{}finally{busy=false;}
+   if(!document.hidden){busy=true;try{data=(await call('project_app',{op:'activity_now',args:{}})).result;failed=false;}catch{data=null;failed=true;}finally{busy=false;}
     document.documentElement.classList.toggle('orbit-busy',!!data?.running);
     const g=$('guardianTrigger');if(g)g.title=data?.running?'Az ORBIT dolgozik · '+(data.items.find(i=>i.status==='running')?.title||''):'';
     if(host.offsetParent!==null){draw();align();}}
@@ -56,21 +66,10 @@
     wrap.style.maxWidth=Math.max(0,room)+'px';wrap.classList.toggle('narrow',room<300);wrap.style.visibility=room<90?'hidden':'';
    }
   }
-  // Breathing: drifts smoothly between random levels at random speeds, so it never looks like a metronome.
-  let level=.4,from=.4,to=.6,start=0,span=2200,last=0;
-  const breathe=now=>{requestAnimationFrame(breathe);
-   const busy=document.documentElement.classList.contains('orbit-busy'),still=document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches;
-   if(!busy){glow.style.opacity='0';return;}
-   if(still){glow.style.opacity='.45';return;}
-   if(now-last<50)return;last=now;
-   if(now-start>=span){from=level;to=.22+Math.random()*.6;start=now;span=1600+Math.random()*2800;}
-   const u=Math.min(1,(now-start)/span),e=u*u*(3-2*u);level=from+(to-from)*e;
-   glow.style.opacity=level.toFixed(3);glow.style.transform='translate(-50%,-50%) scale('+(.96+level*.08).toFixed(3)+')';};
-  requestAnimationFrame(breathe);
   addEventListener('resize',align);const ro=new ResizeObserver(align);ro.observe(document.body);ro.observe(host);setInterval(align,2000);
   // The chat panel appearing (opening the kobold) places it in the same frame.
-  new MutationObserver(()=>requestAnimationFrame(align)).observe($('commandApp'),{attributes:true,attributeFilter:['hidden','class','style']});
+  new MutationObserver(()=>requestAnimationFrame(()=>{if(host.offsetParent!==null){draw();align();}})).observe($('commandApp'),{attributes:true,attributeFilter:['hidden','class','style']});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
-  draw();setTimeout(poll,1500);setTimeout(align,300);
+  draw();timer=setTimeout(poll,1500);setTimeout(align,300);
  }
 }

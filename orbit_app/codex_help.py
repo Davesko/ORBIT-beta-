@@ -103,6 +103,8 @@ def chat(data, timeout=240):
     exe = binary()
     if not exe:
         raise ValueError('a ChatGPT (Codex) nincs telepítve')
+    import cloud_quota
+    cloud_quota.check('chatgpt')       # 2 Dec: a used-up allowance is not asked again until it resets
     msgs = data.get('messages') or []
     system = '\n\n'.join(str(m.get('content') or '') for m in msgs if m.get('role') == 'system') or 'You are ORBIT. Reply in Hungarian.'
     system = ('You are answering ONE request inside the ORBIT app. Do not run commands, edit files or use tools; '
@@ -155,6 +157,7 @@ def chat(data, timeout=240):
         _log(usage, slug, time.time() - started, str(data.get('_purpose') or 'chat'))
         text = last.read_text() if last.exists() else ''
     if not text.strip():
+        cloud_quota.note('chatgpt', problem + ' ' + (p.stderr or '')[-600:])
         raise ValueError('ChatGPT: ' + (problem or (p.stderr or 'üres válasz').strip()[-200:]))
     if fmt:
         got = claude_help._unstring(claude_help._json_text(text))
@@ -174,6 +177,8 @@ def image(prompt, references=(), timeout=600, model=None, purpose='chat'):
     exe = binary()
     if not exe:
         raise ValueError('a ChatGPT (Codex) nincs telepítve')
+    import cloud_quota
+    cloud_quota.check('chatgpt')
     slug = model or str(config().get('image_model') or (slugs() or FALLBACK_MODELS)[0])
     store = Path.home() / '.codex/generated_images'
     before = {str(p) for p in store.rglob('*.png')} if store.exists() else set()
@@ -216,5 +221,6 @@ def image(prompt, references=(), timeout=600, model=None, purpose='chat'):
     made = sorted((q for q in (own or store).rglob('*.png') if str(q) not in before and q.stat().st_mtime >= started - 5),
                   key=lambda q: q.stat().st_mtime) if store.exists() else []
     if not made:
+        cloud_quota.note('chatgpt', problem + ' ' + (p.stderr or '')[-600:])
         raise ValueError('a ChatGPT nem készített képet' + (': ' + problem if problem else ': ' + (p.stderr or '').strip()[-160:] if p.stderr else ''))
     return str(made[-1])

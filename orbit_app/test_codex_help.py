@@ -24,7 +24,9 @@ class CodexHelp(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         patches = [mock.patch.object(codex_help, 'binary', return_value='/bin/codex'),
                    mock.patch.object(codex_help, '_workdir', return_value=Path(self.tmp.name)),
-                   mock.patch.object(codex_help, 'slugs', return_value=['gpt-6.2-astra', 'gpt-6-luna'])]
+                   mock.patch.object(codex_help, 'slugs', return_value=['gpt-6.2-astra', 'gpt-6-luna']),
+                   # the real allowance state on this Mac (used up or not) must not decide a test
+                   mock.patch('cloud_quota._file', return_value=Path(self.tmp.name) / 'quota.json')]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)

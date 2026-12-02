@@ -17,6 +17,27 @@ function section(title,note){const s=el('section','ap-hub-box');const h=el('div'
 function show(){lab.hidden=tab!=='lab';hub.hidden=tab!=='overview';allPane.hidden=tab!=='all';bankPane.hidden=tab!=='bank';}
 function renderTabs(d){tabs.replaceChildren(chip('Áttekintés',tab==='overview',()=>{tab='overview';last='';show();refresh();}),chip('Minden önműködő'+(auto?' · '+auto.on+' be':''),tab==='all',()=>{tab='all';lastAll='';show();refresh();}),chip('Számlák',tab==='bank',()=>{tab='bank';bankPane.dataset.key='';show();renderTabs(d);refresh();}),chip('Üzleti műhely',tab==='lab',()=>{tab='lab';show();renderTabs(d);}),
   chip('Fejlesztések'+(d?' · '+d.improve.total:''),false,()=>window.showImprove&&act(window.showImprove)));}
+// Tanuló mód (owner, 2 Dec): night-time research for the owner's projects; learned methods carry their source and are measured.
+function learningSection(L){
+ const box=section('Tanuló mód',L.window);box.classList.add('ap-learn');
+ const sw=el('label','ap-hub-switch');const cb=el('input');cb.type='checkbox';cb.checked=L.enabled;
+ cb.onchange=()=>act(async()=>{await op('learning_enable',{on:cb.checked});toast(cb.checked?'Tanuló mód bekapcsolva: éjjel és szabad gépidőben a projektjeidhez kutat és tanul.':'Tanuló mód kikapcsolva.');last='';refresh();});
+ sw.append(cb,el('strong','',L.enabled?'Kutat és tanul a projektjeidhez':'Kikapcsolva'));box.append(sw);
+ box.append(el('p','hint','A projektjeid mért gyengeségeiből (hibák, visszajelzéseid, fejlesztési kártyák) kutatási kérdést ír, a Közös memóriában és a weben keres, és csak forrással igazolt, ellenőrzött módszert tanul meg. Kódot nem ír át: ha kódváltozás kell, javaslatot tesz az Önfejlesztésnek. Két hét múlva megméri, segített-e; ami nem, azt visszavonja.'));
+ const nums=el('div','ap-learn-nums');const n=(v,l)=>{const x=el('span');x.append(el('strong','',String(v)),el('small','',l));return x;};
+ nums.append(n(L.counts.active,'tanult módszer'),n(L.counts.proposed,'javaslat'),n(L.counts.retired,'visszavonva'),n(L.today+'/'+L.budget,'mai kör'));box.append(nums);
+ const row=el('div','tool-row');row.append(button(L.working?'Most tanul…':'Tanulj most',()=>act(async()=>{await op('learning_now');toast('Elindítottam egy tanulókört a háttérben.');last='';refresh();}),'secondary'));box.append(row);
+ if(L.rounds.length){const det=el('details','improve-log');det.open=hub.dataset.learnRounds==='1';det.ontoggle=()=>{hub.dataset.learnRounds=det.open?'1':'';};det.append(el('summary','','Legutóbbi körök · '+L.rounds.length));
+  for(const r of L.rounds){const ev=el('div','improve-event');ev.append(el('time','',clock(r.at)),el('strong','',r.project_name||'—'),el('span','',r.learned+' tanult · '+r.proposed+' javaslat · '+r.rejected+' elvetve'));det.append(ev);if(r.detail)det.append(el('pre','ap-learn-detail',r.detail));}box.append(det);}
+ const items=L.items.filter(i=>i.kind!=='idea'||i.status==='proposed');
+ if(items.length){const det=el('details','improve-log');det.open=hub.dataset.learnItems==='1';det.ontoggle=()=>{hub.dataset.learnItems=det.open?'1':'';};det.append(el('summary','','Amit megtanult · '+items.length));
+  const ST={active:'✓ használja',proposed:'💡 javaslat',retired:'↺ visszavonva',failed:'✕ nem sikerült'};
+  for(const i of items){const r=el('div','ap-hub-row');const text=el('div','ap-hub-text');text.append(el('strong','',(ST[i.status]||i.status)+' · '+(i.project_name||'')+' · '+(i.topic||'')),el('span','',i.sentence));
+   const meta=[i.source_title?'forrás: '+i.source_title:'',i.result?('mérés: '+Math.round((i.result.before||0)*100)+'% → '+Math.round((i.result.after||0)*100)+'% hiba, '+(i.result.uses||0)+'× használva · '+(i.result.verdict||'')):(i.status==='active'?'mérés két hét után':''),i.reason||''].filter(Boolean).join(' · ');
+   if(meta)text.append(el('small','',meta));r.append(text);
+   if(i.source_url){const a=document.createElement('a');a.href=i.source_url;a.target='_blank';a.rel='noopener';a.textContent='Forrás';r.append(a);}
+   if(i.status==='active')r.append(button('Kiveszem',()=>act(async()=>{await op('learning_remove',{id:i.id});last='';refresh();}),'secondary'));det.append(r);}box.append(det);}
+ return box;}
 function build(d){
  const f=document.createDocumentFragment();
  if(auto)f.append(pauseStrip(auto,true));
@@ -27,6 +48,7 @@ function build(d){
  const running=d.live.filter(x=>x.running).length,active=d.goals.filter(g=>g.enabled).length;
  top.append(el('p','ap-hub-state',!d.mode?'Magától most semmit nem indít. Amit te indítasz, az ugyanúgy lefut.':running?'Most '+running+' munka fut'+(d.live.length>running?', '+(d.live.length-running)+' sorban áll.':'.'):active?'Most szabad a gép; a következő szabad percekben a céljaid egyikén dolgozik tovább.':'Nincs megadott cél. Írj egyet lent, vagy mondd el a fő chatben, min dolgozzon.'));
  f.append(top);
+ if(d.learning)f.append(learningSection(d.learning));
  // Live work.
  const live=section('Most fut',d.live.length?d.live.length+' munka':'');
  if(!d.live.length)live.append(el('p','improve-empty','Most semmi nem fut és semmi nem áll sorban.'));

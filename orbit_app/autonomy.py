@@ -7,12 +7,12 @@ the Autopilóta page (no new menu item, owner: [request]).
 The master pause ("Minden önműködő szüneteltetése") is one flag the self-starting parts check before they start new work:
 the scheduler's autonomous services, scheduled automations, agent and recipe intervals, the Shorts automation, the mail
 auto-reply and the design renderer. What the owner asks for still runs.
-Upkeep (storage, keep-awake, self-heal, housekeeping, context) and the Kobold link keep running.
+Upkeep (storage, keep-awake, self-heal, housekeeping, context) keeps running; the daily Közös memória sync pauses too.
 """
 import json
 import time
 
-PAUSABLE = ('schedules', 'growth', 'missions', 'self_improve', 'autopilot', 'gta6', 'etsy', 'concierge', 'memory', 'stickman', 'bank')
+PAUSABLE = ('schedules', 'growth', 'missions', 'self_improve', 'autopilot', 'gta6', 'etsy', 'concierge', 'memory', 'stickman', 'bank', 'shared_memory', 'learning')
 POWER = {'analyse': 'Csak elemez, nem változtat', 'draft': 'Piszkozatot készít, nem küld', 'make': 'Tartalmat gyárt a gépen',
          'code': 'Kódot és beállítást módosít', 'send': 'Küldhet vagy feltölthet'}
 
@@ -70,6 +70,15 @@ def entries(s):
                              {'draft': 'Az új levelekre válaszpiszkozatot ír.', 'send': 'Az engedélyezett feladóknak magától válaszol.'}.get(mode, 'Az új levelekre magától válaszolhat.'),
                              'send' if mode == 'send' else 'draft', mode != 'off', toggle=mode != 'off',
                              note='' if mode != 'off' else 'Bekapcsolni az Email oldalon lehet, ott adod meg, kinek és mit.', page='email'))
+    if table(s, 'shared_settings'):
+        import shared_memory
+        last = (shared_memory.setting(s, 'last_result') or {}).get('at')
+        out.append(entry('shared_memory', orbit, 'Közös memória', 'Naponta egyszer átadja Koboldnak és a többi ORBIT-nak a munka-tudásodat (magánélet nélkül), és beolvassa az övéket.',
+                         'send', shared_memory.enabled(s), last=last, page='memory'))
+    if table(s, 'learning_settings'):
+        import learning_mode
+        out.append(entry('learning', orbit, 'Tanuló mód', 'Éjjel és szabad gépidőben a projektjeid mért gyengeségeire kutat, ellenőrzött módszert tanul (forrással), kódot nem ír át, csak javasol.',
+                         'analyse', learning_mode.enabled(s), last=learning_mode.setting(s, 'last_round'), page='autopilot'))
     import bank_watch
     bank = bank_watch.autonomy_entry(s)
     if bank:
@@ -156,6 +165,14 @@ def toggle(s, eid, on):
     elif kind == 'bank':
         import bank_watch
         bank_watch.update(s, enabled=on)
+    elif kind == 'learning':
+        import learning_mode
+        learning_mode.dispatch(s, 'learning_enable', dict(on=on))
+    elif kind == 'shared_memory':
+        import shared_memory
+        if on and not shared_memory.me(s):
+            raise ValueError('A közös memóriát először a Memória oldalon kapcsold be: ott adod meg az azonosítót.')
+        shared_memory.enable(s, on)
     elif kind == 'memory':
         s.db.execute("INSERT OR REPLACE INTO memory_settings VALUES('learning',?)", ('on' if on else 'off',))
         s.db.commit()
@@ -220,7 +237,7 @@ def running(s):
         except ValueError:
             payload = {}
         origin = str(payload.get('telegram_update') or '')
-        auto = r['kind'] in ('scheduled', 'graph', 'short_request') or payload.get('task') in ('self_improve', 'autopilot_tune', 'memory_learn', 'kobold_learn', 'watch_fetch', 'szim_make') \
+        auto = r['kind'] in ('scheduled', 'graph', 'short_request') or payload.get('task') in ('self_improve', 'autopilot_tune', 'memory_learn', 'kobold_learn', 'shared_sync', 'learn_round', 'watch_fetch', 'szim_make') \
             or origin.startswith(('improve:', 'autopilot:', 'automation:')) or bool(payload.get('automation') or payload.get('auto_step') or payload.get('goal'))
         if not auto:
             continue

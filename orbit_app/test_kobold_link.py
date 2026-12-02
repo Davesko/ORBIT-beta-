@@ -3,6 +3,7 @@ import json,tempfile,unittest
 from pathlib import Path
 
 import kobold_link as link
+link.ACTIVE=True  # the postbox is stopped in the app (2 Dec); its contract is still tested
 from studio import Studio
 
 HERE=Path(link.__file__).with_name('kobold_contract')

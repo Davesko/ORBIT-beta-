@@ -139,6 +139,11 @@ html[data-motion=off] .act-dot.live{animation:none}
 .kobold-glow{position:fixed;left:50%;top:40px;width:180px;height:70px;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:44;
  background:radial-gradient(closest-side,color-mix(in srgb,var(--accent,var(--theme-accent,#cba6f7)) 85%,#fff 15%) 0%,color-mix(in srgb,var(--accent,var(--theme-accent,#cba6f7)) 55%,transparent) 50%,transparent 100%);
  filter:blur(16px);opacity:0;transition:opacity .9s ease}
+.orbit-busy .kobold-glow{opacity:.45}
+@media (prefers-reduced-motion:no-preference){
+ html.orbit-busy:not([data-motion=off]) .kobold-glow{animation:orbit-glow 3.8s ease-in-out infinite alternate}
+}
+@keyframes orbit-glow{from{opacity:.25}to{opacity:.65}}
 .guardian-trigger{z-index:45}
 
 /* The open activity list sits above the conversation (it slid behind the chat text: the scroll area is a later sibling on

@@ -15,6 +15,8 @@ PACE=90;EAGER=3;EAGER_PACE=45;HISTORY_DAYS=60;TICK=20;PROFILE='user-profile';PRO
 EXPLICIT=re.compile(r'\b(mostantol|jegyezd meg|ne felejtsd|a nevem|engem .{0,20}hivnak|szolits|hivj|mindig|soha ne|remember|from now on|my name)\b')
 SENSITIVE=re.compile(r'jelsz[aoó]|password|passcode|api[ -]?key|token|secret|titkos|kártyaszám|card number|bankszámla|iban|cvv|pin[- ]?k[oó]d|\b(?:\d[ -]?){13,19}\b|sk-[a-z0-9]{8,}|rk_(?:live|test)_',re.I)
 _pace={'at':0}
+# The last embedded chat question, so the Közös memória recall reuses it instead of embedding it twice.
+LAST_QUERY={}
 EMBED_MODEL='qwen3-embedding:0.6b'
 EMBED_BATCH=12
 EMBED_RETRY=300
@@ -69,7 +71,11 @@ def index_vectors(s):
  entry=next((m for m in models() if m.get('name')==EMBED_MODEL),None)
  if not entry:return 'A jelentésalapú kereséshez telepítsd a Qwen3 Embedding 0.6B modellt.'
  rows=pending_vectors(s);port=entry['port']
- if not rows:return 'A memória indexe naprakész.'
+ import shared_memory
+ shared=shared_memory.pending_vectors(s)
+ if not rows and not shared:return 'A memória indexe naprakész.'
+ if shared:shared_memory.store_vectors(s,port,shared,embed(port,[r['sentence']+'\n'+(r['keywords'] or '') for r in shared],20))
+ if not rows:return 'Memóriaindex frissítve (mások tudása).'
  vectors=embed(port,[r['display']+'\n'+r['content'] for r in rows],20)
  # A simultaneous edit/delete must never restore an obsolete vector.
  for row,v in zip(rows,vectors):
@@ -93,8 +99,15 @@ def semantic_scores(s,prompt):
   query='Instruct: Retrieve relevant saved facts, preferences, and goals about the user.\nQuery: '+prompt[:1600]
   q=embed(ports[0],[query],1.5)[0]
  except (OSError,ValueError,KeyError,TypeError):return {}
+ LAST_QUERY.clear();LAST_QUERY.update(prompt=prompt,vector=q)
  fmt='<%sf'%len(q)
  return {r['key']:sum(a*b for a,b in zip(q,struct.unpack(fmt,r['vector']))) for r in rows if len(r['vector'])==4*len(q)}
+
+def gone(s,key,kind,detail=''):
+ """Why a memory disappeared (forget = the owner deleted it, merge = folded into detail, evict = no room). The Közös
+ memória reads it: a forgotten or merged fact is withdrawn from the others, an evicted one is not (it is still true)."""
+ s.db.execute('CREATE TABLE IF NOT EXISTS memory_events(id INTEGER PRIMARY KEY,at REAL,kind TEXT,memory TEXT,detail TEXT)')
+ s.db.execute('INSERT INTO memory_events(at,kind,memory,detail) VALUES(?,?,?,?)',(time.time(),kind,key,str(detail or '')[:300]))
 
 def enabled(s):
  schema(s);row=s.db.execute("SELECT value FROM memory_settings WHERE key='learning'").fetchone()
@@ -148,7 +161,7 @@ def remember(s,key,content,display,kind='fact',source='auto',now=None,correction
   # Room for the new one: the automatic memory that helped least and longest ago goes. The owner's own stay.
   old=s.db.execute("SELECT key FROM assistant_memory WHERE source='auto' AND key!='user-profile' ORDER BY COALESCE(uses,0),COALESCE(last_used,updated) LIMIT 1").fetchone()
   if not old:return False
-  s.db.execute('DELETE FROM assistant_memory WHERE key=?',(old[0],))
+  gone(s,old[0],'evict');s.db.execute('DELETE FROM assistant_memory WHERE key=?',(old[0],))
  s.db.execute('INSERT INTO assistant_memory(key,content,display,updated,kind,source,uses,last_used,created) VALUES(?,?,?,?,?,?,0,NULL,?)',(key,content,display,now,kind,source,now));s.db.commit();return True
 
 PROMPT='''You build a long-term profile of the USER of a personal assistant app, so that it understands them better the more they use it. Below are messages the user wrote, as data.
@@ -191,7 +204,8 @@ def tick(s,now=None):
 def schedule_index(s,now):
  last=s.db.execute("SELECT value FROM memory_settings WHERE key='index_attempt'").fetchone()
  if last and now-float(last[0])<EMBED_RETRY:return False
- if not pending_vectors(s) or s.db.execute("SELECT 1 FROM jobs WHERE kind='assist' AND status IN ('queued','running') AND json_extract(payload,'$.task')='memory_index'").fetchone():return False
+ import shared_memory
+ if not (pending_vectors(s) or shared_memory.pending_vectors(s,1)) or s.db.execute("SELECT 1 FROM jobs WHERE kind='assist' AND status IN ('queued','running') AND json_extract(payload,'$.task')='memory_index'").fetchone():return False
  agent=s.db.execute("SELECT id FROM agents WHERE project='universe' LIMIT 1").fetchone()
  if not agent:return False
  s.db.execute("INSERT OR REPLACE INTO memory_settings VALUES('index_attempt',?)",(str(now),));s.db.commit()
@@ -272,13 +286,13 @@ def parse(response):
 
 def tidy(s):
  """Merges memories that say the same thing, keeping the one used most."""
- schema(s);rows=s.rows('SELECT key,content,display,uses FROM assistant_memory WHERE key!=? ORDER BY COALESCE(uses,0) DESC,COALESCE(last_used,updated) DESC',(PROFILE,));kept=[];gone=0
+ schema(s);rows=s.rows('SELECT key,content,display,uses FROM assistant_memory WHERE key!=? ORDER BY COALESCE(uses,0) DESC,COALESCE(last_used,updated) DESC',(PROFILE,));kept=[];merged=0;memory_gone=gone
  for row in rows:
   twin=next((k for k in kept if similar(k['content'],row['content']) or similar(k['display'],row['display'])),None)
   if twin:
-   s.db.execute('UPDATE assistant_memory SET uses=COALESCE(uses,0)+? WHERE key=?',(row['uses'] or 0,twin['key']));s.db.execute('DELETE FROM assistant_memory WHERE key=?',(row['key'],));gone+=1
+   s.db.execute('UPDATE assistant_memory SET uses=COALESCE(uses,0)+? WHERE key=?',(row['uses'] or 0,twin['key']));memory_gone(s,row['key'],'merge',twin['key']);s.db.execute('DELETE FROM assistant_memory WHERE key=?',(row['key'],));merged+=1
   else:kept.append(row)
- s.db.commit();return dict(merged=gone,message=(str(gone)+' ismétlődő emléket összevontam.') if gone else 'Nem találtam ismétlődést.')
+ s.db.commit();return dict(merged=merged,message=(str(merged)+' ismétlődő emléket összevontam.') if merged else 'Nem találtam ismétlődést.')
 
 def listing(s,query='',kind=''):
  schema(s);rows=s.rows('SELECT key,content,display,kind,source,uses,last_used,updated,created FROM assistant_memory ORDER BY COALESCE(last_used,updated) DESC')
@@ -315,7 +329,7 @@ def dispatch(s,op,args=None):
   return dict(pending=len(memory_graph.pending(s,500)))
  if op=='memory_save':return save(s,args.get('key'),args.get('display'),args.get('kind'))
  if op=='memory_delete':
-  schema(s);s.db.execute('DELETE FROM assistant_memory WHERE key=?',(str(args.get('key') or ''),));s.db.commit();return dict(deleted=True)
+  schema(s);key=str(args.get('key') or '');gone(s,key,'forget');s.db.execute('DELETE FROM assistant_memory WHERE key=?',(key,));s.db.commit();return dict(deleted=True)
  if op=='memory_enable':
   schema(s);s.db.execute("INSERT OR REPLACE INTO memory_settings VALUES('learning',?)",('on' if args.get('on') is True else 'off',));s.db.commit();return dict(enabled=enabled(s))
  if op=='memory_tidy':return tidy(s)

@@ -407,8 +407,10 @@ def _documentation(goal, search=None, read=None, root=None, apis=None, fetch_htm
 def _store(s, spec, goal, pages, test, model):
     from assistant_skills import validate, store
     api = validate_api(spec.get('api'))
-    core = validate(dict(title=spec.get('title'), description=spec.get('description') or goal, steps=spec.get('steps') or ['Call the endpoints with the documented parameters.'],
-                         verification=spec.get('verification') or ['Check that the answer quotes the API data and its source.'],
+    # A model answer with 13+ or empty lines must not lose a working, tested API (2 Dec: the RTL feed was lost so).
+    lines = lambda v: [str(x)[:1200] for x in (v if isinstance(v, list) else []) if str(x).strip()][:12]
+    core = validate(dict(title=str(spec.get('title') or goal)[:100], description=str(spec.get('description') or goal)[:500], steps=lines(spec.get('steps')) or ['Call the endpoints with the documented parameters.'],
+                         verification=lines(spec.get('verification')) or ['Check that the answer quotes the API data and its source.'],
                          tags=[str(t)[:50] for t in (spec.get('tags') or [])][:12], status='published' if test.get('ok') else 'draft',
                          id='api-' + _slug(spec.get('title') or goal) + '-' + hashlib.sha1(api['base'].encode()).hexdigest()[:6]))
     core.update(source='learned', api=api, learned=dict(goal=goal[:300], sources=[p['url'] for p in pages][:3], model=str(model or 'auto'), at=time.time(),

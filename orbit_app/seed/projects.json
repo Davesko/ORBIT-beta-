@@ -382,7 +382,9 @@
      "task": "Ellenőrizd a bizonyítékokat és hiányokat. Kész média és kapcsolat nélkül ne jelents publikált videót.",
      "output_kind": ""
     }
-   ]
+   ],
+   "files": {},
+   "late": false
   },
   {
    "project": {
@@ -468,7 +470,307 @@
      "interval": 0
     }
    ],
-   "links": []
+   "links": [],
+   "files": {},
+   "late": false
+  },
+  {
+   "project": {
+    "id": "3bc84c8b7c72476e88258f7d12f2e1b1",
+    "name": "Animációs stúdió",
+    "description": "Saját, helyben generált animációs Shorts videók: ötlet, szereplők, forgatókönyv, hang és animáció.",
+    "kind": "general"
+   },
+   "rooms": [
+    {
+     "id": "bridge",
+     "name": "Irányító",
+     "sub": "Itt születik a terv",
+     "x": 0.0,
+     "y": 0.0,
+     "width": 8.5,
+     "height": 7.5,
+     "decor": "command",
+     "floor": "#3d3540",
+     "wall": "#38394d",
+     "accent": "#ad8aee"
+    },
+    {
+     "id": "media",
+     "name": "Médiastúdió",
+     "sub": "Kép, mozgás és képzelet",
+     "x": 10.5,
+     "y": 9.5,
+     "width": 8.5,
+     "height": 7.5,
+     "decor": "media",
+     "floor": "#343444",
+     "wall": "#38394d",
+     "accent": "#ad8aee"
+    },
+    {
+     "id": "original-story-studio",
+     "name": "Történetműhely · Ötletlabor",
+     "sub": "Történetműhely · 1 / 5",
+     "x": 0.0,
+     "y": 19.0,
+     "width": 11.0,
+     "height": 9.0,
+     "decor": "research",
+     "floor": "#41324e",
+     "wall": "#302543",
+     "accent": "#d5a3ff"
+    },
+    {
+     "id": "original-story-studio-continuity",
+     "name": "Képi világ",
+     "sub": "Történetműhely · 3 / 5",
+     "x": 12.5,
+     "y": 29.5,
+     "width": 11.0,
+     "height": 9.0,
+     "decor": "workshop",
+     "floor": "#41324e",
+     "wall": "#302543",
+     "accent": "#d5a3ff"
+    },
+    {
+     "id": "original-story-studio-render",
+     "name": "Animációs stúdió",
+     "sub": "Történetműhely · 4 / 5",
+     "x": 0.0,
+     "y": 29.5,
+     "width": 11.0,
+     "height": 9.0,
+     "decor": "editing",
+     "floor": "#41324e",
+     "wall": "#302543",
+     "accent": "#d5a3ff"
+    },
+    {
+     "id": "original-story-studio-script",
+     "name": "Forgatókönyv",
+     "sub": "Történetműhely · 2 / 5",
+     "x": 12.5,
+     "y": 19.0,
+     "width": 11.0,
+     "height": 9.0,
+     "decor": "office",
+     "floor": "#41324e",
+     "wall": "#302543",
+     "accent": "#d5a3ff"
+    },
+    {
+     "id": "original-story-studio-sound",
+     "name": "Hangműhely",
+     "sub": "Történetműhely · 5 / 5",
+     "x": 25.0,
+     "y": 29.5,
+     "width": 11.0,
+     "height": 9.0,
+     "decor": "audio",
+     "floor": "#41324e",
+     "wall": "#302543",
+     "accent": "#d5a3ff"
+    },
+    {
+     "id": "research",
+     "name": "Kutatólabor",
+     "sub": "Kérdésekből felismerések",
+     "x": 10.5,
+     "y": 0.0,
+     "width": 8.5,
+     "height": 7.5,
+     "decor": "research",
+     "floor": "#403640",
+     "wall": "#38394d",
+     "accent": "#ad8aee"
+    },
+    {
+     "id": "workshop",
+     "name": "Alkotóműhely",
+     "sub": "Ötletből kézzelfogható eredmény",
+     "x": 0.0,
+     "y": 9.5,
+     "width": 8.5,
+     "height": 7.5,
+     "decor": "workshop",
+     "floor": "#393341",
+     "wall": "#38394d",
+     "accent": "#ad8aee"
+    }
+   ],
+   "agents": [
+    {
+     "id": "story-6bd5263fcdfd-art",
+     "name": "Art",
+     "role": "Szereplők és képi világ",
+     "room": "original-story-studio-continuity",
+     "color": "#ef96cf",
+     "prompt": "Use the series-v2 bible (Pip and Dot) unless the brief brings its own characters or setting; then design those two characters and one location in the flat 2D stickman look, each with a fitting Kokoro voice. Keep every design identical across shots. Lock one precisely described prop for this episode.",
+     "tools": [],
+     "model": "auto",
+     "interval": 0
+    },
+    {
+     "id": "55695e710662469da8239f29507d9282",
+     "name": "Atlas",
+     "role": "Kutató",
+     "room": "research",
+     "color": "#82c9ff",
+     "prompt": "Vizsgáld meg a rendelkezésre álló információkat. Különítsd el a tényeket, feltételezéseket és hiányzó bizonyítékokat.",
+     "tools": [
+      "project_files",
+      "read_file",
+      "web_search",
+      "read_web"
+     ],
+     "model": "auto",
+     "interval": 0
+    },
+    {
+     "id": "story-6bd5263fcdfd-render",
+     "name": "Frame",
+     "role": "Animáció és exportellenőrzés (ChatGPT nélkül)",
+     "room": "original-story-studio-render",
+     "color": "#7aa7ff",
+     "prompt": "Paint one background plate and one prop with local FLUX, then animate the cast as hand-drawn style rigs: springs for follow-through, continuous motion for the whole shot, mouths synced to the voice track. Put outlined boxless captions where the clip leaves empty space, never over a face, hand or prop. Verify duration, portrait export and decoding; save locally for review. The finished frames are checked by the local vision model only; ChatGPT already reviewed the draft.",
+     "tools": [],
+     "model": "auto",
+     "interval": 0
+    },
+    {
+     "id": "story-6bd5263fcdfd-hook",
+     "name": "Hook",
+     "role": "Ötlet, nyitás és csattanó",
+     "room": "original-story-studio",
+     "color": "#f1a357",
+     "prompt": "Invent a 15–25 second brainrot cartoon short for a Gen Z / Gen Alpha feed, built on ONE current viral trend from trending_now: push it into absurd, unhinged logic the characters treat as completely normal, escalate every beat, open on a line people want to send to a friend, and end on a stupid-genius punchline that loops back to the opening. Never repeat a recent topic.",
+     "tools": [],
+     "model": "auto",
+     "interval": 0
+    },
+    {
+     "id": "story-6bd5263fcdfd-continuity",
+     "name": "Ink",
+     "role": "Karakter- és helyszínfolytonosság",
+     "room": "original-story-studio-continuity",
+     "color": "#6bdfcd",
+     "prompt": "Validate the timed storyboard, locked character designs, shared prop and distinct physical actions. Preserve the causal chain from hook to visible twist and loop. Freeze the approved plan for the downstream audio and animation stages; do not substitute unrelated footage.",
+     "tools": [],
+     "model": "auto",
+     "interval": 0
+    },
+    {
+     "id": "01741b1d42ee44b4a7f3312d449ba9f1",
+     "name": "Nova",
+     "role": "Koordinátor",
+     "room": "bridge",
+     "color": "#d9f883",
+     "prompt": "Segíts megtervezni a munkát, adj világos, megvalósítható lépéseket.",
+     "tools": [
+      "project_files",
+      "read_file",
+      "write_file"
+     ],
+     "model": "auto",
+     "interval": 0
+    },
+    {
+     "id": "faa4ddc7e469464ca93fffc41f71fe62",
+     "name": "Pixel",
+     "role": "Alkotó",
+     "room": "workshop",
+     "color": "#ffb797",
+     "prompt": "Készíts hasznos szöveges, kód vagy terv alapú eredményt. Ha fájlt kérnek, mentsd a projektbe.",
+     "tools": [
+      "project_files",
+      "read_file",
+      "write_file"
+     ],
+     "model": "auto",
+     "interval": 0
+    },
+    {
+     "id": "story-6bd5263fcdfd-script",
+     "name": "Plot",
+     "role": "Történet és jelenetterv",
+     "room": "original-story-studio-script",
+     "color": "#a58aff",
+     "prompt": "Plan the ordered hook, setup, escalation, reaction, twist and loop beats as one clear, fast, funny conversation: short deadpan lines that never stop, every line moves the story one step, the twist reframes the problem. Give every shot a show: the concrete thing being said, drawn as a picture. Act calmly and readably: the speaker gestures to the line, the listener reacts; bodies travel only when the story needs it. Respect the assigned frame budget.",
+     "tools": [],
+     "model": "auto",
+     "interval": 0
+    },
+    {
+     "id": "story-6bd5263fcdfd-sound",
+     "name": "Sound",
+     "role": "Narráció, zene és hangeffektek",
+     "room": "original-story-studio-sound",
+     "color": "#f5ca79",
+     "prompt": "Voice every character with their own Kokoro voice, speed and pitch, in story order and never overlapping. Pick an original instrumental bed that fits the story mood (lo-fi, chaos, sneaky, happy, epic, suspense or meme) and effects that fit each action; put a bass impact on the twist and duck the music under speech.",
+     "tools": [],
+     "model": "auto",
+     "interval": 0
+    }
+   ],
+   "links": [
+    {
+     "id": "9e44dbcb158e43e7a6d3c1de4adbebad",
+     "source": "story-6bd5263fcdfd-hook",
+     "target": "story-6bd5263fcdfd-art",
+     "name": "Szereplők és képi világ",
+     "mode": "result",
+     "instructions": "Use only the validated handoff from this run.",
+     "task": "Use the series-v2 bible (Pip and Dot) unless the brief brings its own characters or setting; then design those two characters and one location in the flat 2D stickman look, each with a fitting Kokoro voice. Keep every design identical across shots. Lock one precisely described prop for this episode.",
+     "output_kind": ""
+    },
+    {
+     "id": "ba41c148a76f4028afad5a41e90ee585",
+     "source": "story-6bd5263fcdfd-art",
+     "target": "story-6bd5263fcdfd-script",
+     "name": "Jelenetterv · ChatGPT tervezet-szemle",
+     "mode": "result",
+     "instructions": "Use only the validated handoff from this run.",
+     "task": "Plan the ordered hook, setup, escalation, reaction, twist and loop beats as a sharp conversation: short deadpan lines, each beat pushes the problem one step further, the twist reframes it. Act every shot with a body action that fits the line and differs from the last shot. Respect the assigned frame budget.",
+     "output_kind": ""
+    },
+    {
+     "id": "e416b84d87074a4a8f7ed5ea23a27f2a",
+     "source": "story-6bd5263fcdfd-script",
+     "target": "story-6bd5263fcdfd-continuity",
+     "name": "Karakter- és helyszínfolytonosság",
+     "mode": "result",
+     "instructions": "Use only the validated handoff from this run.",
+     "task": "Validate the timed storyboard, locked character designs, shared prop and distinct physical actions. Preserve the causal chain from hook to visible twist and loop. Freeze the approved plan for the downstream audio and animation stages; do not substitute unrelated footage.",
+     "output_kind": ""
+    },
+    {
+     "id": "cc40fba6928c4dcc9f17b82b14e315b7",
+     "source": "story-6bd5263fcdfd-continuity",
+     "target": "story-6bd5263fcdfd-sound",
+     "name": "Narráció, zene és hangeffektek",
+     "mode": "result",
+     "instructions": "Use only the validated handoff from this run.",
+     "task": "Voice every character with their own Kokoro voice, speed and pitch, in story order and never overlapping. Pick an original instrumental bed that fits the story mood (lo-fi, chaos, sneaky, happy, epic, suspense or meme) and effects that fit each action; put a bass impact on the twist and duck the music under speech.",
+     "output_kind": ""
+    },
+    {
+     "id": "58d4783060264231a6a5576e7c1f7d15",
+     "source": "story-6bd5263fcdfd-sound",
+     "target": "story-6bd5263fcdfd-render",
+     "name": "Animáció és exportellenőrzés (ChatGPT nélkül)",
+     "mode": "result",
+     "instructions": "Use only the validated handoff from this run.",
+     "task": "Paint one background plate and one prop with local FLUX, then animate the cast as hand-drawn style rigs: springs for follow-through, continuous motion for the whole shot, mouths synced to the voice track. Put outlined boxless captions where the clip leaves empty space, never over a face, hand or prop. Verify duration, portrait export and decoding; save locally for review.",
+     "output_kind": ""
+    }
+   ],
+   "files": {
+    "story-studio/bible.json": "{\n \"version\": 1,\n \"formats\": {\n  \"mode\": \"fixed\",\n  \"fixed\": \"bro_logic\",\n  \"enabled\": [\n   \"bro_logic\",\n   \"news\",\n   \"debate\",\n   \"ranking\",\n   \"explainer\",\n   \"storytime\"\n  ]\n },\n \"stickman\": {\n  \"engine\": \"stickman-v1\",\n  \"main\": {\n   \"name\": \"Dex\",\n   \"role\": \"main\",\n   \"skin\": \"#FFFFFF\",\n   \"hair\": \"cap\",\n   \"hair_colour\": \"#E11D48\",\n   \"hat_band\": \"#FFFFFF\",\n   \"top\": \"jacket\",\n   \"top_colour\": \"#111111\",\n   \"second_colour\": \"#E11D48\",\n   \"legs\": \"#1E1E1E\",\n   \"accessory\": \"none\",\n   \"marks\": [\n    \"bandaid\"\n   ],\n   \"height\": 1.0,\n   \"eyes\": \"dot\",\n   \"about\": \"Dex, the ordinary guy who always finds a way: bright red baseball cap with the brim pulled low, black jacket over a red shirt, a plaster on the cheek from the last disaster. Cool under pressure, one eyebrow ready to rise, solves trouble in small clever steps.\"\n  },\n  \"support\": {\n   \"name\": \"Mara\",\n   \"role\": \"support\",\n   \"skin\": \"#FFFFFF\",\n   \"hair\": \"bun\",\n   \"hair_colour\": \"#3B2A20\",\n   \"top\": \"jacket\",\n   \"top_colour\": \"#2F7F86\",\n   \"second_colour\": \"#F2F2F2\",\n   \"legs\": \"#1E1E1E\",\n   \"accessory\": \"glasses\",\n   \"height\": 1.08,\n   \"eyes\": \"sleepy\",\n   \"about\": \"Mara, the dry, unimpressed one who already read the manual: tall, sleepy-eyed behind round glasses, dark high bun, teal jacket. Says the obvious thing at the worst moment and is annoyingly right. Deadpan, never panics.\",\n   \"marks\": [],\n   \"hat_band\": \"#F1E6CF\"\n  },\n  \"narrator\": \"am_michael\",\n  \"speed\": 1.0,\n  \"short_seconds\": 50,\n  \"long_minutes\": 8,\n  \"kind\": \"long\",\n  \"promos\": 3\n }\n}\n",
+    "story-studio/MUKODES.md": "# Animációs stúdió – működési elv\n\nAz ORBIT-ban az **Animációs stúdió** egy kész projekt: megnyitod, a **Projekt → Új videó** oldalon megadod a\nhosszt (Short 15–180 mp, vagy hosszú 2–30 perc), és elindítod. Minden lépés a gépeden fut; ha van ChatGPT- vagy\nClaude-előfizetésed bejelentkezve, azzal ír és ellenőriz, ha nincs, a helyi modellel.\n\n## A formátum\n\n- **Egy főszereplő** (alapból Dex, piros sapkás pálcikaember) és egy mellékszereplő (Mara). Mindkettő a\n  **Szereplők** oldalon szabható (szín, haj, ruha, jellem), és minden videóban ugyanúgy néz ki.\n- **Második személyű, jelen idejű narráció**: „Hajnali 2:14 van. Konzerveket pakolsz a 7-es sorban.”\n- Az első mondat a világ egy szabálya vagy furcsa ténye; 15 másodpercen belül jön a baj; a célnak száma van\n  („90 napba telik…”).\n- A történet **problémáról problémára** halad, mindegyiknek saját fejezetkártyája és ügyes, kéznél lévő\n  megoldása van, aminek ára is van. A végén visszautal az elejére.\n- Képben: festett, kézi hatású helyszínek, közelik, betétkép a fontos tárgyról, számláló a sarokban (NAP 2,\n  óra), egyszavas feliratok, 2–3 másodpercenként vágás.\n\n## A lánc (a projekt ügynökei)\n\n| Ügynök | Mit csinál |\n|---|---|\n| **Hook** | ötlet és vázlat: helyszínek, problémák, kulcstárgy, csattanó |\n| **Art** | a helyszínek: 77 beépített rajzolt díszletsablonból, hiányzó tárgyat a helyi képmodell rajzol |\n| **Plot** | a narráció és a lövéslista fejezetenként; a végén a teljes jeleneterv átnézése |\n| **Ink** | folytonosság: minden lövés ellenőrzése, tárgyak kézbe adása, tárgyközelik |\n| **Sound** | narráció (Kokoro hangok), időzítés, zene, kódból rajzolt hanghatások |\n| **Frame** | kép, végső MP4, feltöltési szöveg; ellenőrzés kódból (elrendezés, láthatóság) |\n\nA pálcikabáb kódból rajzolódik, a mozdulatok CMU mozgásrögzítésből jönnek, így nem kell videómodell.\nA kész videó az **Alkotások** közé kerül, és a Publikálás oldalon pontszámot kap.\n\n## Beállítások\n\n- `projects/<projekt>/story-studio/bible.json` → `stickman`: szereplők, narrátor hang, alap hossz, promó Shortok\n  száma hosszú videónként. A Szereplők oldal ezt írja.\n- `<Orbit adatmappa>/anim-ai.json` (nem kötelező):\n  `{\"provider\": \"chatgpt\" | \"claude\" | \"off\", \"daily_limit\": 150}` – `off` = csak helyi modell.\n  Előfizetéses modell csak akkor fut, ha a Codex CLI / Claude Code be van jelentkezve; bármilyen hiba esetén a\n  helyi modell folytatja.\n- Folyamatos gyártás (videósor) a stúdió oldaláról indítható, és az Autopilóta oldalon látszik és állítható le.\n  Alapból **nincs bekapcsolva**: semmi nem indul és nem töltődik fel magától.\n\n## Mi nem jön a projekttel\n\nFiókok, csatornák, kulcsok, korábbi videók és futások. YouTube-feltöltéshez a Publikálás oldalon a saját\nfiókodat kötöd be.\n"
+   },
+   "late": true
   }
  ]
 }

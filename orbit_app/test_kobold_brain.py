@@ -3,6 +3,7 @@ import json,tempfile,time,unittest
 from pathlib import Path
 
 import kobold_link as link
+link.ACTIVE=True  # the postbox is stopped in the app (2 Dec); its contract is still tested
 import kobold_brain as brain
 import assistant_skills
 from studio import Studio

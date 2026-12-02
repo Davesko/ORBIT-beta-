@@ -228,9 +228,9 @@ def cancel_misrouted(s, now):
     if not s.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='social_auto'").fetchone():
         return 0
     return s.db.execute("""UPDATE social_posts SET status='cancelled',finished=?,error=?
-        WHERE status='scheduled' AND account IN (SELECT id FROM social_accounts WHERE key=?)
+        WHERE status='scheduled' AND account IN (SELECT id FROM social_accounts WHERE key=? AND meta NOT LIKE '%"cadence"%')
         AND project!=? AND id IN (SELECT post FROM social_auto)""",
-        (now,'Automatikus ütemezés visszavonva: a Shortsfarmer a Clip Farm videóit fogadja.',KEY,KEY)).rowcount
+        (now,'Automatikus ütemezés visszavonva: a Clip Farm-csatorna csak a Clip Farm videóit fogadja.',KEY,KEY)).rowcount
 
 
 def suggest(s, days=7, per_account=None, only=None):

@@ -435,6 +435,14 @@ def act(s, action):
 def dispatch(s, op, args=None):
     args = args or {}
     if op == 'autopilot_overview':
+        data = overview(s)
+        try:
+            import learning_mode
+            data['learning'] = learning_mode.overview(s)
+        except Exception:
+            data['learning'] = None
+        return data
+    if op == 'autopilot_overview_plain':
         return overview(s)
     if op == 'autopilot_mode':
         return set_mode(s, bool(args.get('on')))

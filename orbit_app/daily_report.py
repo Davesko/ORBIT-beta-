@@ -47,6 +47,10 @@ def compose(s,now=None,since=None,title=None):
   lost=needs_reconnect(s.root)
   if lost:lines.append('\n⚠️ Rád vár: YouTube-újracsatlakozás ('+str(len(lost))+' projekt) – a fejlécben lévő jelzésre kattintva.')
  except Exception:pass
+ try:
+  import learning_mode
+  lines+=learning_mode.report_lines(s,since)
+ except Exception:pass
  if len(lines)==1:lines.append('\nTegnap óta nem történt érdemi esemény.')
  return '\n'.join(lines)
 

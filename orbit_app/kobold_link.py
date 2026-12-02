@@ -35,6 +35,9 @@ FILTER = [
     ('telefonszám', re.compile(r"\+\d{1,3}[\s-]?\d{1,3}[\s-]?\d{3}[\s-]?\d{3,4}\b")),
 ]
 _pace = dict(at=0, beat=0)
+# Owner, 2 Dec 2026: the kobold-orbit/1 message exchange is stopped and the Kobold tab removed; the shared work memory
+# (kozos-memoria/1, shared_memory.py) replaces it. Nothing is written into the postbox while this is False.
+ACTIVE = False
 
 
 # ------------------------------------------------------------------ signature and validation (same rules as ellenorzo.py)
@@ -221,6 +224,8 @@ def atomic(path, data):
 def send(s, kind, title, body, reply_to=None):
     """Writes one signed message into ORBIT's outbox. A message the filter stops is kept as 'held' and never leaves."""
     schema(s)
+    if not ACTIVE:
+        return dict(id=None, status='stopped', errors=['A Kobold-postaláda le van állítva (közös memória váltotta fel).'])
     key = secret(s)
     message = dict(protocol=PROTOCOL, id=str(uuid.uuid4()), time=now_iso(), **{'from': ME}, to=PEER, type=kind, reply_to=reply_to,
                    title=str(title or '')[:200], body=body)
@@ -282,7 +287,7 @@ def profile(s):
     for d in assistant_skills.listing(s, True)[:200]:
         title, body = skill_message(d)
         skills.append(dict(skill_id=body['skill_id'], title=title[:200], kind=body['kind'], summary=body['summary'][:300]))
-    body = dict(app_version='ORBIT v1.1 beta', skills=skills, strengths=['saját animációs Shorts', 'klipvágás', 'kutatás saját böngészővel', 'tanult API-skillek', 'önfejlesztés'])
+    body = dict(app_version='ORBIT v1.3 beta', skills=skills, strengths=['saját animációs Shorts', 'klipvágás', 'kutatás saját böngészővel', 'tanult API-skillek', 'önfejlesztés'])
     key = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
     if setting(s, 'profile_key') == key and (folders(s)['mine'] / 'nevjegy.json').is_file():
         return None
@@ -376,7 +381,7 @@ REQUEST_AGAIN = 7 * 86400
 def request_known(s, goal):
     """Before learning a skill from scratch: when Kobold's profile lists a fitting one that ORBIT has not got yet, it is
     asked for with SKILL-KÉRÉS (Kobold answers it without a model). Returns what was requested, or None to learn here."""
-    if not secret(s):
+    if not ACTIVE or not secret(s):
         return None
     from assistant_skills import similarity, words
     profile = setting(s, 'peer_profile') or {}
@@ -745,7 +750,7 @@ def auto_share(s):
 def tick(s, now=None):
     """Every few seconds from the scheduler; does real work every 30 s and only once paired."""
     now = now or time.time()
-    if now - _pace['at'] < 30 or not secret(s):
+    if not ACTIVE or now - _pace['at'] < 30 or not secret(s):
         return False
     _pace['at'] = now
     if now - _pace['beat'] >= HEARTBEAT_EVERY:

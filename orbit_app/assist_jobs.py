@@ -63,6 +63,12 @@ def _run(s,job):
  if task=='self_improve':
   import self_improve
   return self_improve.run_job(s,job)
+ if task=='learn_round':
+  import learning_mode
+  return learning_mode.run_job(s,job)
+ if task=='shared_sync':
+  import shared_memory
+  return shared_memory.run_job(s,job)
  if task=='kobold_learn':
   import kobold_link
   return kobold_link.learn_job(s,job)

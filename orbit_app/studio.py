@@ -122,6 +122,11 @@ class Studio(SpaceMixin, ProgressMixin):
             import seed_projects
             seeded=seed_projects.load(self) if self.root.resolve()==ROOT.resolve() or seed_projects.FORCE else 0
             if not seeded and TRADING.exists(): self.create_project('MiLLIONS', 'A meglévő kereskedési projekted. Virtuális számla, élő piaci adatok.', 'trading', 'millions')
+        elif self.root.resolve()==ROOT.resolve():
+            # an updated public build may bring a project added since this ORBIT was installed (seed_projects.load_late)
+            import seed_projects
+            try:seed_projects.load_late(self)
+            except Exception:pass
         for row in self.rows('SELECT id FROM projects'):self.ensure_rooms(row['id'])
         seed_lock.close()
     def rows(self, query, args=()): return [dict(r) for r in self.db.execute(query,args)]
@@ -406,6 +411,16 @@ class Studio(SpaceMixin, ProgressMixin):
         if 'shorts' in self.project(job['project'])['name'].casefold():
             from short_style import get as get_style
             system+='\nCurrent canonical production requirements (override legacy briefs and historical chat): '+json.dumps(get_style(self,job['project']))+'. These are real renderer settings. Do not promise changes by editing your prompt or memory; the supervisor must save typed settings. A result outside these limits is incomplete.'
+        # Közös memória: the received or learned tips that fit this agent's task, quoted with their source (data, not rules).
+        try:
+            import shared_memory
+            task_text=(agent.get('role') or '')+' '+str(agent.get('name') or '')+' '+str(job['prompt'] or '')[:1500]
+            know=shared_memory.agent_block(self,task_text)
+            if know:system+='\n'+know
+            import learning_mode
+            own=learning_mode.recall(self,job['project'],task_text)
+            if own:system+='\nMethods the ORBIT learned from research for this project (checked, with sources; use them when they fit):\n'+'\n'.join('- '+x for x in own)
+        except Exception:pass
         from source_policy import policy_for_job
         current_news=policy_for_job(self,job['id'])=='current_news'
         if current_news:
