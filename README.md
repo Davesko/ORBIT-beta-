@@ -1,4 +1,4 @@
-# ORBIT · v1.4 beta
+# ORBIT · v1.30 beta
 
 Személyes AI-asszisztens és alkotóstúdió macOS-re, ami a saját gépeden fut. Egy fő chat az összes projektedhez, ügynökcsapatok, memória, ami megtanul téged, email-kezelés, képek és videók – helyi AI-modellekkel.
 
